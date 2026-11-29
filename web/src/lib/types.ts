@@ -1305,6 +1305,7 @@ export interface ImportPreview {
   rows: Record<string, unknown>[];
   truncated: boolean;
   warnings: string[];
+  sections: { name: string; count: number }[];
 }
 
 export interface ImportResult {

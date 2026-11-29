@@ -546,6 +546,31 @@ def test_v2_preview_validates_references_without_writing(client):
     assert bad.json()["error_count"] >= 1
 
 
+def test_v2_preview_reports_section_counts(client):
+    token = register_and_login(client, "v2_sections")["access_token"]
+    headers = auth_headers(token)
+    trip = client.post("/api/v1/trips", json={"name": "Sections"}, headers=headers).json()
+    client.post("/api/v1/flights", json={**_flight(), "trip_id": trip["id"]}, headers=headers)
+    client.post("/api/v1/hotels", json={"hotel": "H", "check_in": "2026-04-29"}, headers=headers)
+    client.post("/api/v1/expenses", json={"amount": "9.00", "currency": "CNY"}, headers=headers)
+    export = client.get("/api/v1/export?format=json", headers=headers).text
+
+    body = client.post(
+        "/api/v1/import/preview",
+        files={"file": ("backup.json", export.encode("utf-8"), "application/json")},
+        data={"format": "json"},
+        headers=headers,
+    ).json()
+    counts = {section["name"]: section["count"] for section in body["sections"]}
+    assert counts["trip"] == 1
+    assert counts["transport"] == 1
+    assert counts["hotel"] == 1
+    assert counts["expense"] == 1
+    # Sections sum to the reported total; empty sections are omitted.
+    assert sum(counts.values()) == body["total"]
+    assert "note" not in counts
+
+
 def test_v1_json_still_imports_records(client):
     token = register_and_login(client, "v1_json")["access_token"]
     headers = auth_headers(token)

@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataSourcePanel } from "@/components/data-source-panel";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { ImportPreview, ImportResult } from "@/lib/types";
 
@@ -22,6 +22,20 @@ const PREVIEW_COLUMNS = [
   "departure_time",
   "arrival_time",
 ] as const;
+
+// v2 bundle section labels (the entity_type keys of V2_ENTITY_ORDER).
+const SECTION_KEYS: Record<string, TranslationKey> = {
+  trip: "data.entity.trip",
+  place: "data.entity.place",
+  transport: "data.entity.transport",
+  hotel: "data.entity.hotel",
+  activity: "data.entity.activity",
+  expense: "data.entity.expense",
+  note: "data.entity.note",
+  trip_item: "data.entity.tripItem",
+  timeline_archive: "data.entity.timelineArchive",
+  place_visit_mapping: "data.entity.placeVisitMapping",
+};
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -247,6 +261,22 @@ export default function DataPage({ embedded = false }: { embedded?: boolean } = 
                   </span>
                 ) : null}
               </div>
+
+              {preview.sections.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-sm font-semibold">{t("data.sections")}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {preview.sections.map((section) => {
+                      const key = SECTION_KEYS[section.name];
+                      return (
+                        <Badge key={section.name} variant="neutral">
+                          {key ? t(key) : section.name} · {section.count}
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
 
               {preview.warnings.length > 0 ? (
                 <div className="flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs">

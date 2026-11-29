@@ -20,6 +20,13 @@ class ImportDuplicate(BaseModel):
     signature: str
 
 
+class ImportSection(BaseModel):
+    """Per-entity-type row count, shown in the v2 bundle preview."""
+
+    name: str
+    count: int
+
+
 class ImportPreview(BaseModel):
     format: str
     columns: list[str]
@@ -35,6 +42,8 @@ class ImportPreview(BaseModel):
     truncated: bool = False
     # Non-fatal notes, e.g. a v1 JSON bundle carrying arrays it cannot restore.
     warnings: list[str] = Field(default_factory=list)
+    # v2 bundles only: how many rows each section carries (empty for csv/v1).
+    sections: list[ImportSection] = Field(default_factory=list)
 
 
 class ImportResult(BaseModel):

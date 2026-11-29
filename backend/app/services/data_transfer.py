@@ -35,6 +35,7 @@ from app.schemas.data_transfer import (
     ImportPreview,
     ImportResult,
     ImportRowError,
+    ImportSection,
 )
 from app.schemas.expense import ExpenseCreate
 from app.schemas.hotel import HotelCreate
@@ -1318,7 +1319,7 @@ class DataTransferService:
     def _preview_v2(self, user_id: uuid.UUID, bundle: dict[str, Any]) -> ImportPreview:
         imported, skipped, _trips, errors = self._run_v2(user_id, bundle, dry_run=True)
         try:
-            total = sum(len(items) for _, items in self._v2_sections(bundle)["entities"])
+            entities = self._v2_sections(bundle)["entities"]
         except ValueError as exc:
             return ImportPreview(
                 format="json",
@@ -1334,12 +1335,17 @@ class DataTransferService:
                 rows=[],
                 truncated=False,
             )
+        sections = [
+            ImportSection(name=entity_type, count=len(items))
+            for entity_type, items in entities
+            if items
+        ]
         return ImportPreview(
             format="json",
             columns=[],
             field_mapping={},
             target_fields=[],
-            total=total,
+            total=sum(section.count for section in sections),
             valid=imported if not errors else 0,
             duplicate_count=skipped,
             error_count=len(errors),
@@ -1347,6 +1353,7 @@ class DataTransferService:
             duplicates=[],
             rows=[],
             truncated=False,
+            sections=sections,
         )
 
     # ---------------- helpers ----------------
