@@ -1,6 +1,6 @@
 [project]
 name = "azmark-api"
-version = "0.1.0"
+version = "0.2.0"
 description = "Azmark API — Personal Travel OS backend"
 requires-python = ">=3.11"
 
