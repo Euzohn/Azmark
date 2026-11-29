@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.schemas.patch import reject_null
+
 # Spend buckets are a small, stable vocabulary so the UI can sum by category.
 # The DB column stays a permissive String(40) for future/imported values.
 ExpenseCategory = Literal[
@@ -73,6 +75,8 @@ class ExpenseCreate(ExpenseBase):
 
 
 class ExpenseUpdate(BaseModel):
+    _no_null = reject_null("category", "amount", "currency")
+
     category: ExpenseCategory | None = None
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     currency: str | None = Field(default=None, min_length=3, max_length=3)

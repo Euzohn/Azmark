@@ -448,11 +448,6 @@ class ExpenseService:
         expense = self.get_expense(user_id=user_id, expense_id=expense_id)
         data = payload.model_dump(exclude_unset=True)
 
-        # amount/currency are NOT NULL; an explicit null must not wipe them.
-        for required in ("amount", "currency"):
-            if required in data and data[required] is None:
-                data.pop(required)
-
         source_touched = "source_type" in data or "source_id" in data
         if source_touched:
             if ("source_type" in data) != ("source_id" in data):

@@ -9,6 +9,7 @@ from app.schemas.attachment import AttachmentRead
 from app.schemas.expense import ExpenseRead, ExpenseSummary
 from app.schemas.hotel import HotelRead
 from app.schemas.note import NoteRead
+from app.schemas.patch import reject_null
 from app.schemas.photo import PhotoRead
 from app.schemas.status import TripStatus
 from app.schemas.transport import FlightRead
@@ -42,6 +43,8 @@ class TripCreate(TripBase):
 
 
 class TripUpdate(_TripDates):
+    _no_null = reject_null("name", "status", "timeline_order_mode")
+
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = None
     cover_image: str | None = Field(default=None, max_length=500)
@@ -113,6 +116,8 @@ class TripItemUpdate(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
+
+    _no_null = reject_null("sort_order")
 
     sort_order: int | None = Field(default=None, ge=0)
 

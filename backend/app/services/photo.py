@@ -376,12 +376,9 @@ class PhotoService:
         if "trip_id" in data:
             self._check_trip(user_id=user_id, trip_id=data["trip_id"])
 
-        # filename is NOT NULL; an explicit null must not wipe it.
+        # The schema rejects an explicit null filename (NOT NULL column).
         if "filename" in data:
-            if data["filename"] is None:
-                data.pop("filename")
-            else:
-                data["filename"] = _clean_filename(data["filename"])
+            data["filename"] = _clean_filename(data["filename"])
 
         # Store one canonical instant regardless of the offset the client sent;
         # a naive value is UTC by contract (spec: all API timestamps are UTC).

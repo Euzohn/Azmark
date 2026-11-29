@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.patch import reject_null
+
 # Place type vocabulary (spec #14). The DB column stays permissive String(20).
 PlaceType = Literal[
     "airport",
@@ -51,6 +53,8 @@ class PlaceCreate(PlaceBase):
 
 
 class PlaceUpdate(BaseModel):
+    _no_null = reject_null("type", "name")
+
     type: PlaceType | None = None
     country: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=120)

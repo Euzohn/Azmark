@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.patch import reject_null
 from app.schemas.status import RecordStatus
 
 
@@ -38,6 +39,8 @@ class HotelCreate(HotelBase):
 
 
 class HotelUpdate(BaseModel):
+    _no_null = reject_null("hotel", "check_in", "status")
+
     hotel: str | None = Field(default=None, min_length=1, max_length=160)
     check_in: date | None = None
     check_out: date | None = None

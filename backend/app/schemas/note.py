@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.patch import reject_null
+
 
 class NoteBase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
@@ -15,6 +17,8 @@ class NoteCreate(NoteBase):
 
 
 class NoteUpdate(BaseModel):
+    _no_null = reject_null("title")
+
     title: str | None = Field(default=None, min_length=1, max_length=200)
     content: str | None = None
     trip_id: uuid.UUID | None = None

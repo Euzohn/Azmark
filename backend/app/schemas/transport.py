@@ -5,6 +5,7 @@ from decimal import Decimal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from app.core.timezones import normalize_timezone
+from app.schemas.patch import reject_null
 from app.schemas.status import RecordStatus
 
 
@@ -64,6 +65,8 @@ class FlightCreate(FlightBase):
 
 
 class FlightUpdate(BaseModel):
+    _no_null = reject_null("status")
+
     @field_validator("departure_timezone", "arrival_timezone", mode="before")
     @classmethod
     def _normalize_timezone(cls, value: object) -> object:
@@ -168,6 +171,8 @@ class TrainCreate(TrainBase):
 
 
 class TrainUpdate(BaseModel):
+    _no_null = reject_null("status")
+
     @field_validator("departure_timezone", "arrival_timezone", mode="before")
     @classmethod
     def _normalize_timezone(cls, value: object) -> object:
@@ -264,6 +269,8 @@ class OtherTransportCreate(OtherTransportBase):
 
 
 class OtherTransportUpdate(BaseModel):
+    _no_null = reject_null("status")
+
     @field_validator("departure_timezone", "arrival_timezone", mode="before")
     @classmethod
     def _normalize_timezone(cls, value: object) -> object:

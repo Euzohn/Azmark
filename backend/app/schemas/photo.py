@@ -3,9 +3,13 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.patch import reject_null
+
 
 class PhotoUpdate(BaseModel):
     """Editable metadata. Upload itself is multipart; EXIF fills these in."""
+
+    _no_null = reject_null("filename")
 
     filename: str | None = Field(default=None, min_length=1, max_length=255)
     captured_at: datetime | None = None

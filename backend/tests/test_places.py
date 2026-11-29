@@ -70,15 +70,19 @@ def test_update_place(client):
     created = client.post("/api/v1/places", json=PLACE, headers=headers).json()
     resp = client.patch(
         f"/api/v1/places/{created['id']}",
-        json={"localized_name": "滨海湾花园二期", "district": None, "name": None},
+        json={"localized_name": "滨海湾花园二期", "district": None},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["localized_name"] == "滨海湾花园二期"
-    # explicit null clears an optional field but never the required name
+    # explicit null clears an optional field
     assert body["district"] is None
-    assert body["name"] == "Gardens by the Bay"
+    # name is NOT NULL: an explicit null is rejected with 422, not a wipe.
+    rejected = client.patch(f"/api/v1/places/{created['id']}", json={"name": None}, headers=headers)
+    assert rejected.status_code == 422, rejected.text
+    kept = client.get(f"/api/v1/places/{created['id']}", headers=headers).json()
+    assert kept["name"] == "Gardens by the Bay"
 
 
 def test_coordinate_bounds_rejected(client):

@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.timezones import normalize_timezone
+from app.schemas.patch import reject_null
 from app.schemas.place import PlaceSummary
 
 # Activity type vocabulary (spec #18 lists the field but no values). The DB
@@ -84,6 +85,8 @@ class ActivityCreate(ActivityBase):
 
 
 class ActivityUpdate(BaseModel):
+    _no_null = reject_null("name", "type")
+
     name: str | None = Field(default=None, min_length=1, max_length=200)
     type: ActivityType | None = None
     place_id: uuid.UUID | None = None

@@ -294,12 +294,13 @@ def test_patch_metadata_and_validation(client):
     assert body["latitude"] == pytest.approx(35.6812)
     assert body["longitude"] == pytest.approx(139.7671)
 
-    # An explicit null filename must not wipe the NOT NULL column.
+    # An explicit null filename is a 422 (NOT NULL column), not a wipe or 500.
     cleared = client.patch(
         f"/api/v1/photos/{photo['id']}", json={"filename": None}, headers=headers
     )
-    assert cleared.status_code == 200
-    assert cleared.json()["filename"] == "evil.png"
+    assert cleared.status_code == 422, cleared.text
+    kept = client.get(f"/api/v1/photos/{photo['id']}", headers=headers).json()
+    assert kept["filename"] == "evil.png"
 
     for payload in ({"latitude": 91}, {"latitude": -91}, {"longitude": 181}):
         assert (

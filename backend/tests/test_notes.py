@@ -67,17 +67,19 @@ def test_update_note(client):
     assert resp.json()["content"] is None
 
 
-def test_explicit_null_does_not_wipe_title(client):
+def test_explicit_null_on_required_title_is_rejected(client):
     headers = _headers(client, "note_null")
     created = client.post("/api/v1/notes", json=NOTE, headers=headers).json()
-    resp = client.patch(
+    # title is NOT NULL: the whole request is rejected, content is not applied.
+    rejected = client.patch(
         f"/api/v1/notes/{created['id']}",
         json={"title": None, "content": "changed"},
         headers=headers,
     )
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["title"] == NOTE["title"]
-    assert resp.json()["content"] == "changed"
+    assert rejected.status_code == 422, rejected.text
+    kept = client.get(f"/api/v1/notes/{created['id']}", headers=headers).json()
+    assert kept["title"] == NOTE["title"]
+    assert kept["content"] == NOTE["content"]
 
 
 def test_delete_note(client, db):

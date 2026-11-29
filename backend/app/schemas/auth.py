@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.patch import reject_null
+
 
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=64)
@@ -60,6 +62,9 @@ class UserRead(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    # email / display_name are nullable; locale / timezone / currency are not.
+    _no_null = reject_null("locale", "timezone", "currency")
+
     display_name: str | None = Field(default=None, max_length=100)
     email: str | None = Field(default=None, max_length=255)
     locale: str | None = Field(default=None, max_length=10)

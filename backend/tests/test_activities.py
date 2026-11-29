@@ -118,10 +118,13 @@ def test_update_activity(client):
     assert resp.json()["name"] == "Light show at Supertree Grove"
     assert resp.json()["end_at"].startswith("2026-04-30T13:00:00")
 
-    # name is NOT NULL: an explicit null must not wipe it.
+    # name is NOT NULL: an explicit null is a 422, not a wipe or 500.
     kept = client.patch(f"/api/v1/activities/{created['id']}", json={"name": None}, headers=headers)
-    assert kept.status_code == 200
-    assert kept.json()["name"] == "Light show at Supertree Grove"
+    assert kept.status_code == 422, kept.text
+    assert (
+        client.get(f"/api/v1/activities/{created['id']}", headers=headers).json()["name"]
+        == "Light show at Supertree Grove"
+    )
 
     # Inverting the window via a single field is rejected with 400, not a 500.
     inverted = client.patch(

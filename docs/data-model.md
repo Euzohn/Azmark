@@ -558,6 +558,8 @@ Photo 是独立记录（spec #20），不是 Attachment 的扩展：
 
 旧 place 创建门面使用与新 Activity 创建相同的幂等机制；不再按 `(trip_id, place_id)` 永久拒绝重复到访。长期稳定后再删除该兼容入口。时间 PATCH 禁止写入时启用严格未知字段校验，避免 Pydantic 默认忽略已删除字段。
 
+所有更新接口遵循统一的 PATCH 语义：**省略字段 = 不变**；对数据库 NOT NULL 字段（`status`、`name`、`title`、`amount`、`check_in` 等）**显式传 `null` 返回 422**，不得落到数据库约束变成 500；可空字段（如 `trip_id`、`source_id`、`check_out`）显式 `null` 仍表示清空。校验位于各 `*Update` schema，AI / MCP 提案在确认执行前复用同一 schema，非法提案在进入确认队列时即被拒绝。
+
 ### 9.2 AI
 
 - `add_place_to_trip` 改为创建 `visit` Activity；
@@ -579,7 +581,7 @@ Photo 是独立记录（spec #20），不是 Attachment 的扩展：
 
 ### 9.4 规格同步
 
-当前代码和旧提案引用的 `#15/#16` 将 Place 直接列为 TripItem；原规格文件尚未在本工作区找到。实施前应核对原文，更新规格或新增 ADR，明确：
+当前代码和旧提案引用的 `#15/#16` 将 Place 直接列为 TripItem；规格原文位于本地 `tmp/Azmark_行迹_Personal_Travel_OS_方案_v1.1.md`（不入库）。实施前应核对原文，更新规格或新增 ADR，明确：
 
 - Trip 可以聚合并展示 Place/Expense/Note；
 - 但 TripItem 只表示时间线事件；

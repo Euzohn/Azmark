@@ -117,18 +117,26 @@ def test_update_expense(client):
     assert resp.json()["description"] == EXPENSE["description"]
 
 
-def test_explicit_null_does_not_wipe_required_fields(client):
+def test_explicit_null_on_required_fields_is_rejected(client):
     headers = _headers(client, "expense_null")
     created = client.post("/api/v1/expenses", json=EXPENSE, headers=headers).json()
-    resp = client.patch(
+    # amount / currency are NOT NULL: an explicit null is a 422, never a wipe.
+    rejected = client.patch(
         f"/api/v1/expenses/{created['id']}",
-        json={"amount": None, "currency": None, "description": None},
+        json={"amount": None, "currency": None},
         headers=headers,
     )
-    assert resp.status_code == 200, resp.text
-    assert float(resp.json()["amount"]) == 12.5
-    assert resp.json()["currency"] == "SGD"
-    assert resp.json()["description"] is None
+    assert rejected.status_code == 422, rejected.text
+    # Optional fields still clear; the rejected request changed nothing.
+    cleared = client.patch(
+        f"/api/v1/expenses/{created['id']}",
+        json={"description": None},
+        headers=headers,
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert float(cleared.json()["amount"]) == 12.5
+    assert cleared.json()["currency"] == "SGD"
+    assert cleared.json()["description"] is None
 
 
 def test_delete_expense(client, db):
