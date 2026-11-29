@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -30,6 +30,7 @@ import { TripExtras } from "@/components/trip-extras";
 import { TripForm } from "@/components/trip-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -73,6 +74,7 @@ export default function TripDetailPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t, locale } = useI18n();
+  const confirm = useConfirm();
   const [direction, setDirection] = useTimelineDirection();
 
   const { data, isLoading } = useQuery({
@@ -81,6 +83,12 @@ export default function TripDetailPage() {
     enabled: Boolean(id),
   });
   usePageTitle(data?.name ?? t("nav.trips"));
+
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => () => {
+    if (savedTimer.current) clearTimeout(savedTimer.current);
+  }, []);
 
   const update = useMutation({
     mutationFn: (input: TripInput) => api.updateTrip(id, input, direction),
@@ -92,6 +100,9 @@ export default function TripDetailPage() {
       );
       queryClient.invalidateQueries({ queryKey: ["trips"] });
       queryClient.invalidateQueries({ queryKey: ["trip", id] });
+      setSaved(true);
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved(false), 4000);
     },
   });
 
@@ -229,9 +240,12 @@ export default function TripDetailPage() {
             variant="danger"
             size="sm"
             onClick={() => {
-              if (window.confirm(t("trips.deleteConfirm"))) {
-                remove.mutate();
-              }
+              void confirm({
+                description: t("trips.deleteConfirm"),
+                destructive: true,
+              }).then((ok) => {
+                if (ok) remove.mutate();
+              });
             }}
           >
             <Trash2 className="h-4 w-4" />
@@ -527,6 +541,11 @@ export default function TripDetailPage() {
             <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {t("trips.edit")}
             </h2>
+            {saved ? (
+              <p role="status" className="mb-3 text-sm text-success">
+                {t("common.saved")}
+              </p>
+            ) : null}
             <TripForm
               initial={data}
               submitting={update.isPending}

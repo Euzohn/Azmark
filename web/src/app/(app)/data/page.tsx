@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { DataSourcePanel } from "@/components/data-source-panel";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -65,6 +66,7 @@ function formatCell(value: unknown, locale: string): string {
 
 export default function DataPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t, locale } = useI18n();
+  const confirm = useConfirm();
   // Embedded instances live inside the account page tabs; only the standalone
   // route owns the document title.
   usePageTitle(embedded ? undefined : t("nav.data"));
@@ -91,10 +93,10 @@ export default function DataPage({ embedded = false }: { embedded?: boolean } = 
     }
   };
 
-  const downloadTemplate = async () => {
+  const downloadTemplate = async (format: "csv" | "json") => {
     setError(null);
     try {
-      saveBlob(await api.importTemplate("csv"), "azmark-import-template.csv");
+      saveBlob(await api.importTemplate(format), `azmark-import-template.${format}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -239,8 +241,11 @@ export default function DataPage({ embedded = false }: { embedded?: boolean } = 
             >
               {previewMutation.isPending ? t("data.previewing") : t("data.preview")}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => void downloadTemplate()}>
-              {t("data.template")}
+            <Button type="button" variant="ghost" onClick={() => void downloadTemplate("csv")}>
+              {t("data.templateCsv")}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => void downloadTemplate("json")}>
+              {t("data.templateJson")}
             </Button>
           </div>
 
@@ -379,8 +384,16 @@ export default function DataPage({ embedded = false }: { embedded?: boolean } = 
                 <Button
                   type="button"
                   onClick={() => {
-                    if (preview.warnings.length && !window.confirm(t("data.confirmPartial"))) return;
-                    importMutation.mutate();
+                    if (!preview.warnings.length) {
+                      importMutation.mutate();
+                      return;
+                    }
+                    void confirm({
+                      description: t("data.confirmPartial"),
+                      destructive: true,
+                    }).then((ok) => {
+                      if (ok) importMutation.mutate();
+                    });
                   }}
                   disabled={preview.valid === 0 || importMutation.isPending}
                 >

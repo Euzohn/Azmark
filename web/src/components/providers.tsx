@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { ConfirmProvider } from "@/components/ui/confirm";
 import { useAuth } from "@/lib/auth-store";
 import { I18nProvider } from "@/lib/i18n";
 
@@ -31,7 +32,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ThemeProvider>
-        <I18nProvider>{children}</I18nProvider>
+        <I18nProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </I18nProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

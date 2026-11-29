@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DateTimeLocalInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
@@ -147,6 +148,7 @@ export function TrainForm({
 }: TrainFormProps) {
   const { user } = useAuth();
   const { t, locale } = useI18n();
+  const confirm = useConfirm();
   const [form, setForm] = useState<TrainFormState>(() => {
     const base = snapshot(initial);
     if (initial) return base;
@@ -193,10 +195,20 @@ export function TrainForm({
         link.getAttribute("href")?.startsWith("#")
       )
         return;
-      if (!window.confirm(t("common.unsaved"))) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      event.preventDefault();
+      event.stopPropagation();
+      void confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }).then((ok) => {
+        if (!ok) return;
+        // The dirty guard is still armed; drop it, otherwise this full-page
+        // navigation would trigger the browser's own "Leave site?" prompt
+        // right after the themed dialog was confirmed.
+        window.removeEventListener("beforeunload", beforeUnload);
+        window.location.assign(link.href);
+      });
     };
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", beforeLink, true);
@@ -204,7 +216,7 @@ export function TrainForm({
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", beforeLink, true);
     };
-  }, [dirty, submitting, t]);
+  }, [dirty, submitting, t, confirm]);
 
   const { data: trips } = useQuery({
     queryKey: ["trips"],

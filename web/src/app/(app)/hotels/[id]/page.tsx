@@ -11,6 +11,7 @@ import { HotelSummary } from "@/components/hotel-summary";
 import { LinkedExpenses } from "@/components/linked-expenses";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
@@ -25,6 +26,7 @@ function HotelDetail() {
   const backHref = hotelsReturnHref(searchParams.get("from"));
   const queryClient = useQueryClient();
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -94,8 +96,16 @@ function HotelDetail() {
     },
   });
 
-  const cancel = () => {
-    if (dirty && !window.confirm(t("common.unsaved"))) return;
+  const cancel = async () => {
+    if (
+      dirty &&
+      !(await confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }))
+    )
+      return;
     setDirty(false);
     setEditing(false);
     update.reset();
@@ -290,16 +300,22 @@ function HotelDetail() {
               type="button"
               disabled={applyLocation.isPending}
               onClick={() => {
-                // Overwriting an existing (possibly hand-entered) pin needs
-                // an explicit second confirmation.
-                if (
-                  (data.lat != null || data.lon != null) &&
-                  !window.confirm(t("hotels.overwriteLocationConfirm"))
-                ) {
+                const apply = () => {
+                  setGeocodedAddress(candidate.display_name);
+                  applyLocation.mutate({ lat: candidate.lat, lon: candidate.lon });
+                };
+                if (data.lat == null && data.lon == null) {
+                  apply();
                   return;
                 }
-                setGeocodedAddress(candidate.display_name);
-                applyLocation.mutate({ lat: candidate.lat, lon: candidate.lon });
+                // Overwriting an existing (possibly hand-entered) pin needs
+                // an explicit second confirmation.
+                void confirm({
+                  description: t("hotels.overwriteLocationConfirm"),
+                  destructive: true,
+                }).then((ok) => {
+                  if (ok) apply();
+                });
               }}
               className="flex flex-col gap-1 rounded-lg border border-border bg-background px-3 py-2.5 text-left transition-colors hover:bg-accent disabled:opacity-60"
             >

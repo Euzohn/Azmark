@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Markdown } from "@/components/markdown";
 import { PageHeader } from "@/components/page-header";
@@ -329,6 +330,7 @@ function formatProposalData(
 
 export default function AiChatPage() {
   const { t } = useI18n();
+  const confirm = useConfirm();
   usePageTitle(t("nav.ai"));
   const { user } = useAuth();
   const userId = user?.id;
@@ -552,10 +554,11 @@ export default function AiChatPage() {
     (id: string) => {
       // Deleting a conversation is irreversible (localStorage only), so both
       // the header trash and the per-item trash confirm here.
-      if (!window.confirm(t("common.confirmDelete"))) return;
-      commit((prev) => removeConversation(prev, id));
+      void confirm({ description: t("common.confirmDelete"), destructive: true }).then((ok) => {
+        if (ok) commit((prev) => removeConversation(prev, id));
+      });
     },
-    [commit, t],
+    [commit, confirm, t],
   );
 
   const markProposal = useCallback(
@@ -831,9 +834,11 @@ export default function AiChatPage() {
 
   const handleConfirm = (messageId: string, proposal: AiProposal) => {
     if (proposal.action.startsWith("delete")) {
-      if (!window.confirm(t("ai.deleteConfirm"))) return;
-      confirmDelete.mutate(proposal, {
-        onSuccess: () => markProposal(messageId, proposal.id, "saved"),
+      void confirm({ description: t("ai.deleteConfirm"), destructive: true }).then((ok) => {
+        if (!ok) return;
+        confirmDelete.mutate(proposal, {
+          onSuccess: () => markProposal(messageId, proposal.id, "saved"),
+        });
       });
     } else {
       confirmWrite.mutate(
@@ -1127,6 +1132,7 @@ export default function AiChatPage() {
               <Button
                 type="button"
                 size="icon"
+                aria-label={t("ai.send")}
                 onClick={() => void handleSend()}
                 disabled={Boolean(streamingId) || (!input.trim() && !imagePreview)}
               >

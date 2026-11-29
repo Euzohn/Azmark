@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -34,6 +35,7 @@ function saveBlob(blob: Blob, filename: string) {
 
 export function AttachmentPanel({ resourceType, resourceId }: AttachmentPanelProps) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -166,9 +168,12 @@ export function AttachmentPanel({ resourceType, resourceId }: AttachmentPanelPro
                 className="h-8 w-8"
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm(t("attachments.deleteConfirm"))) {
-                    remove.mutate(attachment.id);
-                  }
+                  void confirm({
+                    description: t("attachments.deleteConfirm"),
+                    destructive: true,
+                  }).then((ok) => {
+                    if (ok) remove.mutate(attachment.id);
+                  });
                 }}
                 title={t("attachments.delete")}
                 aria-label={t("attachments.delete")}

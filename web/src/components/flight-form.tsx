@@ -10,6 +10,7 @@ import { AllianceBadge } from "@/components/alliance-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { Combobox } from "@/components/ui/combobox";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DateInput } from "@/components/ui/date-input";
@@ -203,6 +204,7 @@ interface FlightFormProps {
 export function FlightForm({ initial, submitting, onSubmit, onCancel, onDirtyChange }: FlightFormProps) {
   const { user } = useAuth();
   const { t, locale } = useI18n();
+  const confirm = useConfirm();
   const [form, setForm] = useState<FlightFormState>(() => {
     const base = snapshot(initial);
     if (initial) return base;
@@ -227,12 +229,25 @@ export function FlightForm({ initial, submitting, onSubmit, onCancel, onDirtyCha
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
       if (link.origin !== window.location.origin || link.href === window.location.href || link.getAttribute("href")?.startsWith("#")) return;
-      if (!window.confirm(t("common.unsaved"))) { event.preventDefault(); event.stopPropagation(); }
+      event.preventDefault();
+      event.stopPropagation();
+      void confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }).then((ok) => {
+        if (!ok) return;
+        // The dirty guard is still armed; drop it, otherwise this full-page
+        // navigation would trigger the browser's own "Leave site?" prompt
+        // right after the themed dialog was confirmed.
+        window.removeEventListener("beforeunload", beforeUnload);
+        window.location.assign(link.href);
+      });
     };
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", beforeLink, true);
     return () => { window.removeEventListener("beforeunload", beforeUnload); document.removeEventListener("click", beforeLink, true); };
-  }, [dirty, submitting, t]);
+  }, [dirty, submitting, t, confirm]);
 
   const { data: trips } = useQuery({
     queryKey: ["trips"],

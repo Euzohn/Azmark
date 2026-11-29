@@ -10,6 +10,7 @@ import { PlaceForm } from "@/components/place-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { DateTimeLocalInput } from "@/components/ui/date-input";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
@@ -25,6 +26,7 @@ function PlaceDetail() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -119,8 +121,16 @@ function PlaceDetail() {
     },
   });
 
-  const cancel = () => {
-    if (dirty && !window.confirm(t("common.unsaved"))) return;
+  const cancel = async () => {
+    if (
+      dirty &&
+      !(await confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }))
+    )
+      return;
     setDirty(false);
     setEditing(false);
     update.reset();

@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { TrainForm } from "@/components/train-form";
 import { TrainSummary } from "@/components/train-summary";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -24,6 +25,7 @@ function TrainDetail() {
   const backHref = recordsReturnHref(searchParams.get("from"), "/records?type=train");
   const queryClient = useQueryClient();
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -60,8 +62,16 @@ function TrainDetail() {
       window.location.assign(backHref);
     },
   });
-  const cancel = () => {
-    if (dirty && !window.confirm(t("common.unsaved"))) return;
+  const cancel = async () => {
+    if (
+      dirty &&
+      !(await confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }))
+    )
+      return;
     setDirty(false);
     setEditing(false);
     update.reset();

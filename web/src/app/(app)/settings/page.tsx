@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,7 @@ export function SettingsPanel({
   section = "profile",
 }: { embedded?: boolean; section?: SettingsSection } = {}) {
   const { t, locale } = useI18n();
+  const confirm = useConfirm();
   // The panel is embedded inside the account page tabs as well — only set the
   // document title when it renders as its own page.
   usePageTitle(embedded ? undefined : t("nav.settings"));
@@ -601,7 +603,12 @@ export function SettingsPanel({
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    if (window.confirm(t("common.delete"))) removeAi.mutate();
+                    void confirm({
+                      description: t("common.confirmDelete"),
+                      destructive: true,
+                    }).then((ok) => {
+                      if (ok) removeAi.mutate();
+                    });
                   }}
                   disabled={removeAi.isPending}
                 >

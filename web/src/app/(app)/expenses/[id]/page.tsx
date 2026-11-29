@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/page-header";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -59,6 +60,7 @@ function ExpenseDetail() {
   const backHref = expenseReturnHref(searchParams.get("from"));
   const queryClient = useQueryClient();
   const { t, locale } = useI18n();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -98,8 +100,16 @@ function ExpenseDetail() {
     },
   });
 
-  const cancel = () => {
-    if (dirty && !window.confirm(t("common.unsaved"))) return;
+  const cancel = async () => {
+    if (
+      dirty &&
+      !(await confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }))
+    )
+      return;
     setDirty(false);
     setEditing(false);
     update.reset();

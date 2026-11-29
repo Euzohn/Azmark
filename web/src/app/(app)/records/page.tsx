@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Backpack,
   Bus,
+  CircleDashed,
   History,
   List as ListIcon,
   Plane,
@@ -122,7 +123,7 @@ function RecordCard({
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const typeKey = TYPE_KEYS[record.type] ?? "records.type.other";
-  const Icon = TYPE_ICONS[record.type as keyof typeof TYPE_ICONS] ?? Bus;
+  const Icon = TYPE_ICONS[record.type as keyof typeof TYPE_ICONS] ?? CircleDashed;
 
   return (
     <Link href={`${recordHref(record)}?from=${encodeURIComponent(`/records?${searchParams.toString()}`)}`}

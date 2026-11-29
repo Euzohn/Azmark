@@ -11,6 +11,7 @@ import { FlightForm } from "@/components/flight-form";
 import { LinkedExpenses } from "@/components/linked-expenses";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -24,6 +25,7 @@ function FlightDetail() {
   const backHref = recordsReturnHref(searchParams.get("from"));
   const queryClient = useQueryClient();
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -52,8 +54,16 @@ function FlightDetail() {
       window.location.assign(backHref);
     },
   });
-  const cancel = () => {
-    if (dirty && !window.confirm(t("common.unsaved"))) return;
+  const cancel = async () => {
+    if (
+      dirty &&
+      !(await confirm({
+        description: t("common.unsaved"),
+        confirmLabel: t("common.leave"),
+        destructive: true,
+      }))
+    )
+      return;
     setDirty(false);
     setEditing(false);
     update.reset();
