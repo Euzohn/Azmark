@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { notifySaved } from "@/lib/status-toast";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import type { Activity, ActivityInput } from "@/lib/types";
 
@@ -43,7 +44,6 @@ function ActivityDetail() {
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["activity", id],
@@ -63,7 +63,7 @@ function ActivityDetail() {
       queryClient.setQueryData(["activity", id], activity);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await Promise.all(
         ["activities", "activity", "trips", "trip", "dashboard"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -124,7 +124,6 @@ function ActivityDetail() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSaved(false);
                   setEditing(true);
                 }}
               >
@@ -143,11 +142,6 @@ function ActivityDetail() {
           )
         }
       />
-      {saved && !editing ? (
-        <p role="status" className="text-sm text-success">
-          {t("common.saved")}
-        </p>
-      ) : null}
 
       {editing ? (
         <>

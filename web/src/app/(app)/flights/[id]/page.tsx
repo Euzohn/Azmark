@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import { recordsReturnHref } from "@/lib/record-navigation";
 import type { FlightInput } from "@/lib/types";
 
@@ -30,7 +31,6 @@ function FlightDetail() {
   const [dirty, setDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["flight", id], queryFn: () => api.getFlight(id), enabled: Boolean(id) });
   const refresh = async () => {
@@ -42,7 +42,7 @@ function FlightDetail() {
       queryClient.setQueryData(["flight", id], flight);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await refresh();
     },
   });
@@ -76,10 +76,9 @@ function FlightDetail() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <PageHeader title={t(editing ? "flights.edit" : "flights.detail")} backHref={backHref} actions={editing ? undefined : <>
-        <Button variant="outline" onClick={() => { setSaved(false); setEditing(true); }}><Pencil className="h-4 w-4" />{t("common.edit")}</Button>
+        <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{t("common.edit")}</Button>
         <Button variant="ghost" size="icon" aria-label={t("common.actions")} onClick={() => setMoreOpen(true)}><MoreHorizontal className="h-5 w-5" /></Button>
       </>} />
-      {saved && !editing ? <p role="status" className="text-sm text-success">{t("common.saved")}</p> : null}
       {editing ? <>
         {update.isError ? <p role="alert" className="text-sm text-danger">{t("common.error")}</p> : null}
         <FlightForm initial={data} submitting={update.isPending} onDirtyChange={setDirty} onCancel={cancel} onSubmit={(input) => update.mutate(input)} />

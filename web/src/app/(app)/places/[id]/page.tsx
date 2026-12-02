@@ -17,6 +17,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { fromZonedInput } from "@/lib/datetime";
+import { notifySaved } from "@/lib/status-toast";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import type { Place, PlaceInput, TripList } from "@/lib/types";
 import { uuid } from "@/lib/uuid";
@@ -31,7 +32,6 @@ function PlaceDetail() {
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const [tripId, setTripId] = useState("");
   const [visitStart, setVisitStart] = useState("");
@@ -68,7 +68,7 @@ function PlaceDetail() {
       queryClient.setQueryData(["place", id], place);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await Promise.all(
         ["places", "place", "trips", "trip", "dashboard"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -161,7 +161,6 @@ function PlaceDetail() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSaved(false);
                   setEditing(true);
                 }}
               >
@@ -180,11 +179,6 @@ function PlaceDetail() {
           )
         }
       />
-      {saved && !editing ? (
-        <p role="status" className="text-sm text-success">
-          {t("common.saved")}
-        </p>
-      ) : null}
 
       {editing ? (
         <>

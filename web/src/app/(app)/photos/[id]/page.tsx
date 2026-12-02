@@ -15,6 +15,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, photoImageUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import type { PhotoInput } from "@/lib/types";
 
 function photoReturnHref(from: string | null): string {
@@ -60,7 +61,6 @@ function PhotoDetail() {
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["photo", id],
@@ -74,7 +74,7 @@ function PhotoDetail() {
       queryClient.setQueryData(["photo", id], photo);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await Promise.all(
         ["photos", "photo", "trips", "trip"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -137,7 +137,6 @@ function PhotoDetail() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSaved(false);
                   setEditing(true);
                 }}
               >
@@ -156,11 +155,6 @@ function PhotoDetail() {
           )
         }
       />
-      {saved && !editing ? (
-        <p role="status" className="text-sm text-success">
-          {t("common.saved")}
-        </p>
-      ) : null}
       {editing ? (
         <>
           {update.isError ? (

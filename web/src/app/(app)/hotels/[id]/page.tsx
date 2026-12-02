@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import { hotelsReturnHref } from "@/lib/record-navigation";
 import type { HotelGeocodeCandidate, HotelInput } from "@/lib/types";
 
@@ -31,7 +32,6 @@ function HotelDetail() {
   const [dirty, setDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [geocodedAddress, setGeocodedAddress] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<HotelGeocodeCandidate[] | null>(null);
 
@@ -55,7 +55,7 @@ function HotelDetail() {
       queryClient.setQueryData(["hotel", id], hotel);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await refresh();
     },
   });
@@ -149,7 +149,6 @@ function HotelDetail() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSaved(false);
                   setEditing(true);
                 }}
               >
@@ -168,11 +167,6 @@ function HotelDetail() {
           )
         }
       />
-      {saved && !editing ? (
-        <p role="status" className="text-sm text-success">
-          {t("common.saved")}
-        </p>
-      ) : null}
       {applyLocation.isSuccess && !editing ? (
         <p role="status" className="text-sm text-success">
           {geocodedAddress

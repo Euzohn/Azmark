@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import type { NoteInput } from "@/lib/types";
 
 function noteReturnHref(from: string | null): string {
@@ -46,7 +47,6 @@ function NoteDetail() {
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["note", id],
@@ -60,7 +60,7 @@ function NoteDetail() {
       queryClient.setQueryData(["note", id], note);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await Promise.all(
         ["notes", "note", "trips", "trip"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -121,7 +121,6 @@ function NoteDetail() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSaved(false);
                   setEditing(true);
                 }}
               >
@@ -140,11 +139,6 @@ function NoteDetail() {
           )
         }
       />
-      {saved && !editing ? (
-        <p role="status" className="text-sm text-success">
-          {t("common.saved")}
-        </p>
-      ) : null}
       {editing ? (
         <>
           {update.isError ? (

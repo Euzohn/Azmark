@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-store";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import type { AdminSettings } from "@/lib/types";
 
 function CheckboxRow({
@@ -97,7 +98,8 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
       queryClient.invalidateQueries({ queryKey: ["storage-usage"] });
       setSmtpPassword("");
       setTurnstileSecret("");
-      setNotice({ kind: "ok", text: t("admin.saved") });
+      setNotice(null);
+      notifySaved();
     },
     onError: () => setNotice({ kind: "error", text: t("admin.saveFailed") }),
   });

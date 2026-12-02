@@ -1,23 +1,29 @@
 /**
- * One-time toast for the read-time status sweep (scheduled → completed).
+ * Lightweight, one-at-a-time status notices.
  *
- * Parallel queries on page load each report their own X-Status-Updated total;
- * notifyStatusUpdate aggregates them within a short window so the user sees a
- * single toast instead of a stack. The backend only sends non-zero totals when
- * it actually changed rows, so this naturally fires once per batch of changes.
+ * The read-time status sweep reports X-Status-Updated on every parallel query
+ * of a page load; notifyStatusUpdate aggregates those reports within a short
+ * window so the user sees a single toast instead of a stack. Mutation success
+ * feedback uses the same surface via notifySaved().
  */
 import { create } from "zustand";
 
+export type StatusToastNotice =
+  | { kind: "status"; count: number }
+  | { kind: "saved" };
+
 interface StatusToastState {
-  count: number | null;
-  show: (count: number) => void;
+  notice: StatusToastNotice | null;
+  showStatus: (count: number) => void;
+  showSaved: () => void;
   dismiss: () => void;
 }
 
 export const useStatusToast = create<StatusToastState>((set) => ({
-  count: null,
-  show: (count) => set({ count }),
-  dismiss: () => set({ count: null }),
+  notice: null,
+  showStatus: (count) => set({ notice: { kind: "status", count } }),
+  showSaved: () => set({ notice: { kind: "saved" } }),
+  dismiss: () => set({ notice: null }),
 }));
 
 const AGGREGATE_WINDOW_MS = 600;
@@ -33,8 +39,13 @@ export function notifyStatusUpdate(count: number): void {
     timer = null;
     const total = pending;
     pending = 0;
-    useStatusToast.getState().show(total);
+    useStatusToast.getState().showStatus(total);
   }, AGGREGATE_WINDOW_MS);
+}
+
+/** Show the shared success notice after a mutation is persisted. */
+export function notifySaved(): void {
+  useStatusToast.getState().showSaved();
 }
 
 /** Reset aggregation state (tests only). */

@@ -11,10 +11,10 @@ import { useAuth } from "@/lib/auth-store";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 
-import AdminPanel from "../admin/page";
-import AuditPanel from "../audit/page";
-import DataPanel from "../data/page";
-import { SettingsPanel } from "../settings/page";
+import { AdminPanel } from "@/components/admin-panel";
+import { AuditPanel } from "@/components/audit-panel";
+import { DataPanel } from "@/components/data-panel";
+import { SettingsPanel } from "@/components/settings-panel";
 
 type AccountTab = "profile" | "integrations" | "security" | "data" | "audit" | "admin";
 

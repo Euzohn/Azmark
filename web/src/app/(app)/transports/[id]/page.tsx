@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import { recordsReturnHref } from "@/lib/record-navigation";
 import type { OtherTransportInput } from "@/lib/types";
 
@@ -30,7 +31,6 @@ function TransportDetail() {
   const [dirty, setDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["transport", id],
@@ -50,7 +50,7 @@ function TransportDetail() {
       queryClient.setQueryData(["transport", id], transport);
       setDirty(false);
       setEditing(false);
-      setSaved(true);
+      notifySaved();
       await refresh();
     },
   });
@@ -100,7 +100,6 @@ function TransportDetail() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSaved(false);
                   setEditing(true);
                 }}
               >
@@ -119,11 +118,6 @@ function TransportDetail() {
           )
         }
       />
-      {saved && !editing ? (
-        <p role="status" className="text-sm text-success">
-          {t("common.saved")}
-        </p>
-      ) : null}
       {editing ? (
         <>
           {update.isError ? (

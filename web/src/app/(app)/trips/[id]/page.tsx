@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -36,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatZonedDateTime } from "@/lib/datetime";
 import { useI18n } from "@/lib/i18n";
+import { notifySaved } from "@/lib/status-toast";
 import { usePageTitle } from "@/lib/page-title";
 import { useTimelineDirection } from "@/lib/timeline-direction";
 import type {
@@ -84,12 +85,6 @@ export default function TripDetailPage() {
   });
   usePageTitle(data?.name ?? t("nav.trips"));
 
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => () => {
-    if (savedTimer.current) clearTimeout(savedTimer.current);
-  }, []);
-
   const update = useMutation({
     mutationFn: (input: TripInput) => api.updateTrip(id, input, direction),
     onSuccess: (updated) => {
@@ -100,9 +95,7 @@ export default function TripDetailPage() {
       );
       queryClient.invalidateQueries({ queryKey: ["trips"] });
       queryClient.invalidateQueries({ queryKey: ["trip", id] });
-      setSaved(true);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      savedTimer.current = setTimeout(() => setSaved(false), 4000);
+      notifySaved();
     },
   });
 
@@ -541,11 +534,6 @@ export default function TripDetailPage() {
             <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {t("trips.edit")}
             </h2>
-            {saved ? (
-              <p role="status" className="mb-3 text-sm text-success">
-                {t("common.saved")}
-              </p>
-            ) : null}
             <TripForm
               initial={data}
               submitting={update.isPending}
