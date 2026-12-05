@@ -19,7 +19,7 @@ export function Stat({ label, value, hint, className }: StatProps) {
         {value}
       </div>
       <div className="text-xs text-muted-foreground">{label}</div>
-      {hint ? <div className="text-[11px] text-muted-foreground/70">{hint}</div> : null}
+      {hint ? <div className="text-[11px] text-muted-foreground">{hint}</div> : null}
     </div>
   );
 }

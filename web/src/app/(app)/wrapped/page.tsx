@@ -175,7 +175,7 @@ function Stat({
         className="font-display text-5xl font-semibold tabular-nums tracking-tight sm:text-6xl"
       />
       <span className="text-sm text-muted-foreground">{label}</span>
-      {detail ? <span className="text-xs text-muted-foreground/70">{detail}</span> : null}
+      {detail ? <span className="text-xs text-muted-foreground">{detail}</span> : null}
     </div>
   );
 }
@@ -286,7 +286,7 @@ function ModeShare({ totals }: { totals: WrappedTotals }) {
             <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: mode.color }} />
             <span className="text-muted-foreground">{mode.label}</span>
             <span className="font-medium tabular-nums">{mode.count}</span>
-            <span className="tabular-nums text-muted-foreground/70">
+            <span className="tabular-nums text-muted-foreground">
               {Math.round((mode.count / total) * 100)}%
             </span>
           </li>
@@ -430,7 +430,7 @@ function Cover({ wrapped, journeys }: { wrapped: WrappedRead; journeys: number }
           </p>
         </div>
         {wrapped.first_journey && wrapped.last_journey ? (
-          <p className="stagger relative text-xs text-muted-foreground/80" style={staggerStyle(3)}>
+          <p className="stagger relative text-xs text-muted-foreground" style={staggerStyle(3)}>
             {t("wrapped.firstJourney", { date: fmtDate(wrapped.first_journey, locale) })} ·{" "}
             {t("wrapped.lastJourney", { date: fmtDate(wrapped.last_journey, locale) })}
           </p>
@@ -710,7 +710,7 @@ function WrappedContent() {
             </>
           ) : null}
           {spend.unconverted.length > 0 ? (
-            <p className="stagger text-xs text-muted-foreground/80" style={staggerStyle(2)}>
+            <p className="stagger text-xs text-muted-foreground" style={staggerStyle(2)}>
               {t("wrapped.spendUnconverted", {
                 count: spend.unconverted_count,
                 items: spend.unconverted
@@ -850,7 +850,7 @@ function WrappedContent() {
                 "group flex items-center gap-2.5 rounded-lg px-2 py-2 text-xs transition-colors",
                 activeChapter === id
                   ? "text-foreground"
-                  : "text-muted-foreground/70 hover:text-foreground",
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               <span

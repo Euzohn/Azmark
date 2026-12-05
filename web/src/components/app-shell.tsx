@@ -257,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={toggleCollapsed}
                 title={t("nav.collapse")}
                 aria-label={t("nav.collapse")}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <PanelLeftClose className="h-3.5 w-3.5" />
               </button>
@@ -268,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={toggleCollapsed}
               title={t("nav.expand")}
               aria-label={t("nav.expand")}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
+              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <PanelLeftOpen className="h-3.5 w-3.5" />
             </button>
@@ -286,7 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ) : (
                 <h2
                   className={cn(
-                    "px-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground/70",
+                    "px-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground",
                     index === 0 ? "pt-1" : "pt-4",
                   )}
                 >
@@ -393,7 +393,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">
+      <header className="app-chrome sticky top-0 z-20 flex items-center justify-between border-b border-border bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground text-background">
             <AzmarkMark className="h-4 w-auto" />
@@ -401,9 +401,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="font-display text-lg font-semibold tracking-tight">{t("app.name")}</span>
         </div>
         <div className="flex items-center gap-1">
-          <ThemeToggle />
-          <LanguageToggle />
-          <Button variant="ghost" size="icon" onClick={logout} aria-label={t("auth.logout")}>
+          <ThemeToggle className="h-11 w-11" />
+          <LanguageToggle compact className="h-11 w-11" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={logout}
+            aria-label={t("auth.logout")}
+            className="h-11 w-11"
+          >
             <LogOut className="h-4 w-4" />
           </Button>
         </div>
@@ -417,7 +423,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-card/90 backdrop-blur-md md:hidden"
+        className="app-bottom-nav fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-card/90 backdrop-blur-md md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         {MOBILE_MAIN.map((item) => {

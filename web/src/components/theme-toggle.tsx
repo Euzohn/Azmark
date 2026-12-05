@@ -13,8 +13,8 @@ export function ThemeToggle({ className }: { className?: string }) {
   const { t } = useI18n();
 
   const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
-  const Icon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
-  const label = t(`theme.${theme}`);
+  const Icon = next === "dark" ? Moon : next === "light" ? Sun : Monitor;
+  const label = t("theme.switchTo", { theme: t(`theme.${next}`) });
 
   return (
     <Button

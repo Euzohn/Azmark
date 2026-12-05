@@ -141,6 +141,33 @@ body {
   color: var(--foreground);
 }
 
+/* Solid fallbacks for translucent app chrome when transparency is reduced. */
+@media (prefers-reduced-transparency: reduce) {
+  .app-chrome {
+    background: var(--background);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .app-bottom-nav {
+    background: var(--card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .app-chrome {
+    background: var(--background);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .app-bottom-nav {
+    background: var(--card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -284,11 +311,9 @@ body {
 .wrapped-arc {
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 55%, transparent));
 }
-/* Glass panels: tinted translucency, a 1px light edge and an inner highlight. */
+/* Content panels: an opaque card tint with a light edge and inner highlight. */
 .wrapped-glass {
-  background: color-mix(in srgb, var(--card) 62%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--card) 96%, var(--primary) 4%);
   border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent);
 }

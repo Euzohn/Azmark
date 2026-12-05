@@ -18,7 +18,7 @@ import { AirlineName } from "@/components/airline-name";
 import { AirportName } from "@/components/airport-name";
 import { ColumnChart, DonutChart, type ChartDatum } from "@/components/charts";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -521,7 +521,33 @@ export default function StatisticsPage() {
       ) : null}
 
       {data && !showStats ? (
-        <EmptyState icon={BarChart3} title={t("stats.empty")} hint={t("stats.emptyHint")} />
+        <EmptyState
+          icon={BarChart3}
+          title={t("stats.empty")}
+          hint={t("stats.emptyHint")}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                href="/flights/new"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                {t("flights.add")}
+              </Link>
+              <Link
+                href="/trains/new"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                {t("trains.add")}
+              </Link>
+              <Link
+                href="/expenses/new"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                {t("expenses.add")}
+              </Link>
+            </div>
+          }
+        />
       ) : null}
 
       {data && showStats ? (
@@ -759,8 +785,14 @@ export default function StatisticsPage() {
               </>
             ) : (
               <Card className="animate-fade-in-up">
-                <CardContent>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-muted-foreground">{t("stats.expenseEmpty")}</p>
+                  <Link
+                    href="/expenses/new"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    {t("expenses.add")}
+                  </Link>
                 </CardContent>
               </Card>
             )}

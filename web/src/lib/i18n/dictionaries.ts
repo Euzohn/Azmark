@@ -1245,6 +1245,7 @@ export const dictionaries = {
     "theme.light": "浅色",
     "theme.dark": "深色",
     "theme.system": "跟随系统",
+    "theme.switchTo": "切换到{theme}",
   },
   "en-US": {
     "app.name": "Azmark",
@@ -2492,6 +2493,7 @@ export const dictionaries = {
     "theme.light": "Light",
     "theme.dark": "Dark",
     "theme.system": "System",
+    "theme.switchTo": "Switch to {theme}",
   },
 } as const;
 
