@@ -20,6 +20,9 @@ import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { ExpenseCategory, ExpenseFilters } from "@/lib/types";
 
+const PAGE_SIZE = 20;
+type ExpenseSort = NonNullable<ExpenseFilters["sort"]>;
+
 const CATEGORIES: ExpenseCategory[] = [
   "transport",
   "accommodation",
@@ -28,6 +31,15 @@ const CATEGORIES: ExpenseCategory[] = [
   "entertainment",
   "other",
 ];
+
+function parseExpensePage(value: string | null): number {
+  const page = Number(value);
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
+function parseExpenseSort(value: string | null): ExpenseSort {
+  return value === "oldest" || value === "amount" || value === "created" ? value : "newest";
+}
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) return "—";
@@ -48,18 +60,22 @@ function ExpensesContent() {
   const [category, setCategory] = useState<ExpenseCategory | "">(
     () => (searchParams.get("category") as ExpenseCategory | null) ?? "",
   );
-  const [sort, setSort] = useState<ExpenseFilters["sort"]>("newest");
+  const [sort, setSort] = useState<ExpenseSort>(() =>
+    parseExpenseSort(searchParams.get("sort")),
+  );
+  const [page, setPage] = useState(() => parseExpensePage(searchParams.get("page")));
   const tripId = searchParams.get("trip_id") ?? "";
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["expenses", { search, category, sort, tripId }],
+    queryKey: ["expenses", { search, category, sort, tripId, page }],
     queryFn: () =>
       api.listExpenses({
         search: search || undefined,
         category: category || undefined,
         trip_id: tripId || undefined,
         sort,
-        page_size: 100,
+        page,
+        page_size: PAGE_SIZE,
       }),
   });
 
@@ -69,9 +85,38 @@ function ExpensesContent() {
     if (search) query.set("search", search);
     if (category) query.set("category", category);
     if (tripId) query.set("trip_id", tripId);
+    if (sort !== "newest") query.set("sort", sort);
+    if (page > 1) query.set("page", String(page));
     const suffix = query.toString() ? `?${query.toString()}` : "";
     window.history.replaceState(null, "", `/expenses${suffix}`);
-  }, [search, category, tripId]);
+  }, [search, category, tripId, sort, page]);
+
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+
+  // A deletion on the last page can leave the requested page out of range.
+  useEffect(() => {
+    // The response is the external source of truth for how many pages remain.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (data && page > pages) setPage(pages);
+  }, [data, page, pages]);
+
+  const changeFilter = <T,>(setter: (value: T) => void, value: T) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
+  const returnParams = new URLSearchParams();
+  if (search) returnParams.set("search", search);
+  if (category) returnParams.set("category", category);
+  if (tripId) returnParams.set("trip_id", tripId);
+  if (sort !== "newest") returnParams.set("sort", sort);
+  if (page > 1) returnParams.set("page", String(page));
+  const returnHref = `/expenses${returnParams.toString() ? `?${returnParams.toString()}` : ""}`;
 
   const scrollRestored = useRef(false);
   useEffect(() => {
@@ -108,13 +153,13 @@ function ExpensesContent() {
             placeholder={t("expenses.searchPlaceholder")}
             aria-label={t("common.search")}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => changeFilter(setSearch, e.target.value)}
           />
         </div>
         <Select
           aria-label={t("expenses.category")}
           value={category}
-          onChange={(e) => setCategory(e.target.value as ExpenseCategory | "")}
+          onChange={(e) => changeFilter(setCategory, e.target.value as ExpenseCategory | "")}
           className="sm:w-44"
         >
           <option value="">{t("expenses.filterAll")}</option>
@@ -127,7 +172,7 @@ function ExpensesContent() {
         <Select
           aria-label={t("expenses.sort.newest")}
           value={sort}
-          onChange={(e) => setSort(e.target.value as ExpenseFilters["sort"])}
+          onChange={(e) => changeFilter(setSort, e.target.value as ExpenseSort)}
           className="sm:w-44"
         >
           <option value="newest">{t("expenses.sort.newest")}</option>
@@ -172,15 +217,8 @@ function ExpensesContent() {
           {data.items.map((expense) => (
             <Link
               key={expense.id}
-              href={`/expenses/${expense.id}?from=${encodeURIComponent(
-                search || category
-                  ? `/expenses?${new URLSearchParams({
-                      ...(search ? { search } : {}),
-                      ...(category ? { category } : {}),
-                    }).toString()}`
-                  : "/expenses",
-              )}`}
-              onClick={() => saveScroll(window.location.pathname + window.location.search)}
+              href={`/expenses/${expense.id}?from=${encodeURIComponent(returnHref)}`}
+              onClick={() => saveScroll(returnHref)}
               className="group grid items-center gap-3 border-b border-border bg-card px-4 py-4 last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] lg:gap-5 lg:px-5"
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -207,6 +245,36 @@ function ExpensesContent() {
               </div>
             </Link>
           ))}
+
+          {pages > 1 ? (
+            <nav
+              aria-label={t("expenses.pagination")}
+              className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-t border-border pt-4"
+            >
+              <Button
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => changePage(Math.max(1, page - 1))}
+                className="min-h-11 w-full"
+              >
+                {t("common.previous")}
+              </Button>
+              <span
+                aria-live="polite"
+                className="whitespace-nowrap px-1 text-center text-xs text-muted-foreground sm:text-sm"
+              >
+                {t("common.pageOf", { page, pages })}
+              </span>
+              <Button
+                variant="outline"
+                disabled={page >= pages}
+                onClick={() => changePage(Math.min(pages, page + 1))}
+                className="min-h-11 w-full"
+              >
+                {t("common.next")}
+              </Button>
+            </nav>
+          ) : null}
         </div>
       )}
 
