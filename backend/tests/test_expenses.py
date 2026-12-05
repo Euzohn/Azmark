@@ -82,6 +82,28 @@ def test_list_search_and_category_filter(client):
     assert by_category["items"][0]["category"] == "transport"
 
 
+def test_unlinked_filter_only_returns_expenses_without_a_source(client):
+    headers = _headers(client, "expense_unlinked")
+    standalone = client.post("/api/v1/expenses", json=EXPENSE, headers=headers).json()
+    hotel = client.post(
+        "/api/v1/hotels",
+        json={"hotel": "Harbour Hotel", "check_in": "2026-05-01"},
+        headers=headers,
+    ).json()
+    linked = client.post(
+        "/api/v1/expenses",
+        json={**EXPENSE, "source_type": "hotel", "source_id": hotel["id"]},
+        headers=headers,
+    ).json()
+
+    response = client.get(
+        "/api/v1/expenses", params={"unlinked": "true", "page_size": 1}, headers=headers
+    ).json()
+    assert response["total"] == 1
+    assert response["items"][0]["id"] == standalone["id"]
+    assert response["items"][0]["id"] != linked["id"]
+
+
 def test_date_range_filter(client):
     headers = _headers(client, "expense_dates")
     client.post(

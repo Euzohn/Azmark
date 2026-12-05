@@ -142,10 +142,11 @@ class TripService:
         self,
         *,
         user_id: uuid.UUID,
+        search: str | None = None,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[Trip], int]:
-        return self.trips.list_trips(user_id=user_id, page=page, page_size=page_size)
+        return self.trips.list_trips(user_id=user_id, search=search, page=page, page_size=page_size)
 
     def get_trip(self, *, user_id: uuid.UUID, trip_id: uuid.UUID) -> Trip:
         trip = self.trips.get(user_id=user_id, trip_id=trip_id)

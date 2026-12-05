@@ -51,7 +51,11 @@ def list_pending_actions(
     current_user: User = Depends(get_current_session_user),
     service: PendingActionService = Depends(get_pending_action_service),
 ) -> PendingActionList:
-    if status_filter is not None and status_filter not in PendingActionStatus.ALL:
+    if (
+        status_filter is not None
+        and status_filter != "resolved"
+        and status_filter not in PendingActionStatus.ALL
+    ):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Unknown status: {status_filter}",

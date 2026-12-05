@@ -13,14 +13,22 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fab } from "@/components/ui/fab";
 import { Input } from "@/components/ui/input";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
+import { LIST_PAGE_SIZE, parsePage } from "@/lib/pagination";
 import { saveScroll, takeScroll } from "@/lib/scroll-memory";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { PhotoFilters, PhotoSuggestion, PhotoTripCandidate } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+type PhotoSort = NonNullable<PhotoFilters["sort"]>;
+
+function parsePhotoSort(value: string | null): PhotoSort {
+  return value === "oldest" || value === "uploaded" ? value : "newest";
+}
 
 function formatDay(value: string | null, locale: string): string {
   if (!value) return "";
@@ -206,31 +214,46 @@ function PhotosContent() {
   const searchParams = useSearchParams();
   const tripId = searchParams.get("trip_id") ?? undefined;
   const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
-  const [sort, setSort] = useState<PhotoFilters["sort"]>("newest");
+  const [sort, setSort] = useState<PhotoSort>(() => parsePhotoSort(searchParams.get("sort")));
+  const [page, setPage] = useState(() => parsePage(searchParams.get("page")));
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [organizeOpen, setOrganizeOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["photos", { search, sort, trip_id: tripId }],
+    queryKey: ["photos", { search, sort, trip_id: tripId, page }],
     queryFn: () =>
       api.listPhotos({
         search: search || undefined,
         sort,
         trip_id: tripId,
-        page_size: 100,
+        page,
+        page_size: LIST_PAGE_SIZE,
       }),
   });
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
 
-  // Keep the search term in the URL so it survives the trip to a detail page.
+  // Keep filters and the current page in the URL for detail-page return.
   useEffect(() => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (tripId) params.set("trip_id", tripId);
+    if (sort !== "newest") params.set("sort", sort);
+    if (page > 1) params.set("page", String(page));
     const query = params.toString();
     window.history.replaceState(null, "", `/photos${query ? `?${query}` : ""}`);
-  }, [search, tripId]);
+  }, [search, tripId, sort, page]);
+
+  const changeFilter = <T,>(setter: (value: T) => void, value: T) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
 
   const scrollRestored = useRef(false);
   useEffect(() => {
@@ -289,6 +312,8 @@ function PhotosContent() {
   const fromParams = new URLSearchParams();
   if (search) fromParams.set("search", search);
   if (tripId) fromParams.set("trip_id", tripId);
+  if (sort !== "newest") fromParams.set("sort", sort);
+  if (page > 1) fromParams.set("page", String(page));
   const fromHref = fromParams.toString() ? `/photos?${fromParams.toString()}` : "/photos";
 
   return (
@@ -353,13 +378,13 @@ function PhotosContent() {
             placeholder={t("photos.searchPlaceholder")}
             aria-label={t("common.search")}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => changeFilter(setSearch, e.target.value)}
           />
         </div>
         <Select
           aria-label={t("photos.sort.newest")}
           value={sort}
-          onChange={(e) => setSort(e.target.value as PhotoFilters["sort"])}
+          onChange={(e) => changeFilter(setSort, e.target.value as PhotoSort)}
           className="sm:w-52"
         >
           <option value="newest">{t("photos.sort.newest")}</option>
@@ -408,14 +433,15 @@ function PhotosContent() {
           }
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {data.items.map((photo) => {
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {data.items.map((photo) => {
             const day = formatDay(photo.captured_at, locale);
             return (
               <Link
                 key={photo.id}
                 href={`/photos/${photo.id}?from=${encodeURIComponent(fromHref)}`}
-                onClick={() => saveScroll(window.location.pathname + window.location.search)}
+                onClick={() => saveScroll(fromHref)}
                 className="group flex min-w-0 flex-col gap-2 focus-visible:outline-none"
               >
                 <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
@@ -433,7 +459,15 @@ function PhotosContent() {
                 <span className="truncate text-xs text-muted-foreground">{photo.filename}</span>
               </Link>
             );
-          })}
+            })}
+          </div>
+          <Pagination
+            page={page}
+            total={data.total}
+            pageSize={LIST_PAGE_SIZE}
+            onPage={changePage}
+            label={t("common.pagination")}
+          />
         </div>
       )}
 

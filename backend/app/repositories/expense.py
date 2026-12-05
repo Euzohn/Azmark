@@ -24,6 +24,7 @@ class ExpenseRepository:
         trip_id: uuid.UUID | None = None,
         source_type: str | None = None,
         source_id: uuid.UUID | None = None,
+        unlinked: bool = False,
         date_from: date | None = None,
         date_to: date | None = None,
         sort: str = "newest",
@@ -42,6 +43,8 @@ class ExpenseRepository:
             filters.append(Expense.source_type == source_type)
         if source_id is not None:
             filters.append(Expense.source_id == source_id)
+        if unlinked:
+            filters.append(Expense.source_type.is_(None))
         if date_from is not None:
             filters.append(Expense.occurred_at >= datetime.combine(date_from, time.min, tzinfo=UTC))
         if date_to is not None:

@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
+import { TripCombobox } from "@/components/trip-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TimezoneSelect } from "@/components/ui/timezone-select";
-import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-store";
 import { fromZonedInput, toZonedInput } from "@/lib/datetime";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
@@ -218,11 +217,6 @@ export function TrainForm({
     };
   }, [dirty, submitting, t, confirm]);
 
-  const { data: trips } = useQuery({
-    queryKey: ["trips"],
-    queryFn: () => api.listTrips(),
-  });
-
   const [statusTouched, setStatusTouched] = useState(Boolean(initial));
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -346,14 +340,11 @@ export function TrainForm({
             </Select>
           </Field>
           <Field label={t("trains.trip")} marked={isChanged("trip_id")}>
-            <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-              <option value="">{t("trains.tripNone")}</option>
-              {trips?.items.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name || `${trip.origin ?? ""} → ${trip.destination ?? ""}`}
-                </option>
-              ))}
-            </Select>
+            <TripCombobox
+              value={form.trip_id}
+              onChange={(value) => set("trip_id", value)}
+              noneLabel={t("trains.tripNone")}
+            />
           </Field>
           <Field label={t("trains.status")} marked={isChanged("status")}>
             <Select

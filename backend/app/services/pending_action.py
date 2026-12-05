@@ -370,7 +370,9 @@ class PendingActionService:
         page_size: int = 20,
     ) -> tuple[list[PendingAction], int, int]:
         stmt = select(PendingAction).where(PendingAction.user_id == user_id)
-        if status:
+        if status == "resolved":
+            stmt = stmt.where(PendingAction.status != PendingActionStatus.PENDING)
+        elif status:
             stmt = stmt.where(PendingAction.status == status)
 
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

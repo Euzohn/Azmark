@@ -7,19 +7,19 @@ import { useEffect, useRef, useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { PlaceForm } from "@/components/place-form";
+import { TripCombobox } from "@/components/trip-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { DateTimeLocalInput } from "@/components/ui/date-input";
 import { Dialog } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { fromZonedInput } from "@/lib/datetime";
 import { notifySaved } from "@/lib/status-toast";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
-import type { Place, PlaceInput, TripList } from "@/lib/types";
+import type { Place, PlaceInput } from "@/lib/types";
 import { uuid } from "@/lib/uuid";
 
 function PlaceDetail() {
@@ -51,14 +51,9 @@ function PlaceDetail() {
     enabled: Boolean(id),
   });
 
-  const { data: trips } = useQuery<TripList>({
-    queryKey: ["trips", { page_size: 100 }],
-    queryFn: () => api.listTrips({ page_size: 100 }),
-  });
-
   const { data: existingVisits } = useQuery({
     queryKey: ["activities", { trip_id: tripId, place_id: id }],
-    queryFn: () => api.listActivities({ trip_id: tripId, place_id: id, page_size: 100 }),
+    queryFn: () => api.listActivities({ trip_id: tripId, place_id: id, page_size: 1 }),
     enabled: Boolean(tripId),
   });
 
@@ -206,14 +201,11 @@ function PlaceDetail() {
               </h2>
               <p className="text-xs text-muted-foreground">{t("places.addToTripHint")}</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Select value={tripId} onChange={(e) => setTripId(e.target.value)}>
-                  <option value="">{t("places.selectTrip")}</option>
-                  {trips?.items.map((trip) => (
-                    <option key={trip.id} value={trip.id}>
-                      {trip.name}
-                    </option>
-                  ))}
-                </Select>
+                <TripCombobox
+                  value={tripId}
+                  onChange={setTripId}
+                  noneLabel={t("places.selectTrip")}
+                />
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1">
                     <span className="text-xs text-muted-foreground">{t("places.visitStart")}</span>

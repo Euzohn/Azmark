@@ -2,13 +2,16 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
+import { useState } from "react";
 
 import { AuditResourceCell } from "@/components/audit-resource-cell";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { AUDIT_ACTION_LABELS } from "@/lib/audit-actions";
 import { useI18n } from "@/lib/i18n";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import { usePageTitle } from "@/lib/page-title";
 import type { AuditLog } from "@/lib/types";
 
@@ -64,10 +67,17 @@ export function AuditPanel({ embedded = false }: { embedded?: boolean }) {
   // Embedded instances live inside the account page tabs; only the standalone
   // route owns the document title.
   usePageTitle(embedded ? undefined : t("nav.audit"));
+  const [page, setPage] = useState(1);
   const { data, isLoading } = useQuery({
-    queryKey: ["audit"],
-    queryFn: () => api.listAuditLogs(),
+    queryKey: ["audit", page],
+    queryFn: () => api.listAuditLogs({ page, page_size: LIST_PAGE_SIZE }),
   });
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,40 +106,53 @@ export function AuditPanel({ embedded = false }: { embedded?: boolean }) {
       ) : null}
 
       {data && data.items.length > 0 ? (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card animate-fade-in-up">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-muted/70 text-xs uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="px-5 py-3 font-semibold">{t("audit.action")}</th>
-                <th className="px-5 py-3 font-semibold">{t("audit.resource")}</th>
-                <th className="px-5 py-3 font-semibold">{t("audit.client")}</th>
-                <th className="px-5 py-3 font-semibold">{t("audit.time")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((log, index) => {
-                const label = AUDIT_ACTION_LABELS[log.action];
-                return (
-                  <tr key={log.id} className="border-t border-border transition-colors hover:bg-accent/50" style={{ animationDelay: `${index * 20}ms` }}>
-                    <td className="px-5 py-3 font-medium">{label ? t(label) : log.action}</td>
-                    <td className="px-5 py-3 text-muted-foreground">
-                      <AuditResourceCell
-                        action={log.action}
-                        resourceType={log.resource_type}
-                        meta={log.meta}
-                      />
-                    </td>
-                    <td className="px-5 py-3">
-                      <AuditClientCell log={log} />
-                    </td>
-                    <td className="px-5 py-3 text-muted-foreground">
-                      {formatDateTime(log.created_at, locale)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="flex flex-col gap-4">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card animate-fade-in-up">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="bg-muted/70 text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">{t("audit.action")}</th>
+                  <th className="px-5 py-3 font-semibold">{t("audit.resource")}</th>
+                  <th className="px-5 py-3 font-semibold">{t("audit.client")}</th>
+                  <th className="px-5 py-3 font-semibold">{t("audit.time")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((log, index) => {
+                  const label = AUDIT_ACTION_LABELS[log.action];
+                  return (
+                    <tr
+                      key={log.id}
+                      className="border-t border-border transition-colors hover:bg-accent/50"
+                      style={{ animationDelay: `${index * 20}ms` }}
+                    >
+                      <td className="px-5 py-3 font-medium">{label ? t(label) : log.action}</td>
+                      <td className="px-5 py-3 text-muted-foreground">
+                        <AuditResourceCell
+                          action={log.action}
+                          resourceType={log.resource_type}
+                          meta={log.meta}
+                        />
+                      </td>
+                      <td className="px-5 py-3">
+                        <AuditClientCell log={log} />
+                      </td>
+                      <td className="px-5 py-3 text-muted-foreground">
+                        {formatDateTime(log.created_at, locale)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={page}
+            total={data.total}
+            pageSize={LIST_PAGE_SIZE}
+            onPage={changePage}
+            label={t("common.pagination")}
+          />
         </div>
       ) : null}
     </div>

@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TimezoneSelect } from "@/components/ui/timezone-select";
+import { TripCombobox } from "@/components/trip-combobox";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-store";
 import { fromZonedInput, toZonedInput, todayInZone } from "@/lib/datetime";
@@ -248,11 +249,6 @@ export function FlightForm({ initial, submitting, onSubmit, onCancel, onDirtyCha
     document.addEventListener("click", beforeLink, true);
     return () => { window.removeEventListener("beforeunload", beforeUnload); document.removeEventListener("click", beforeLink, true); };
   }, [dirty, submitting, t, confirm]);
-
-  const { data: trips } = useQuery({
-    queryKey: ["trips"],
-    queryFn: () => api.listTrips(),
-  });
 
   const { data: providerKeys } = useQuery({
     queryKey: ["provider-keys"],
@@ -711,14 +707,11 @@ export function FlightForm({ initial, submitting, onSubmit, onCancel, onDirtyCha
             />
           </Field>
           <Field label={t("flights.trip")} marked={isChanged("trip_id")}>
-            <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-              <option value="">{t("flights.tripNone")}</option>
-              {trips?.items.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name || `${trip.origin ?? ""} → ${trip.destination ?? ""}`}
-                </option>
-              ))}
-            </Select>
+            <TripCombobox
+              value={form.trip_id}
+              onChange={(value) => set("trip_id", value)}
+              noneLabel={t("flights.tripNone")}
+            />
           </Field>
           <Field label={t("flights.status")} marked={isChanged("status")}>
             <Select

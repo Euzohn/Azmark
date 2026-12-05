@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CurrencySelect } from "@/components/ui/currency-select";
@@ -10,9 +10,8 @@ import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import type { Hotel, HotelInput, TripList } from "@/lib/types";
+import type { Hotel, HotelInput } from "@/lib/types";
 
 interface HotelFormProps {
   initial?: Hotel;
@@ -108,11 +107,6 @@ export function HotelForm({
 }: HotelFormProps) {
   const { t } = useI18n();
   const [form, setForm] = useState<FormState>(() => toForm(initial));
-  const { data: trips } = useQuery<TripList>({
-    queryKey: ["trips", { page_size: 100 }],
-    queryFn: () => api.listTrips({ page_size: 100 }),
-  });
-
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     onDirtyChange?.(true);
@@ -136,14 +130,11 @@ export function HotelForm({
             />
           </Field>
           <Field label={t("hotels.trip")}>
-            <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-              <option value="">{t("hotels.tripNone")}</option>
-              {trips?.items.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name}
-                </option>
-              ))}
-            </Select>
+            <TripCombobox
+              value={form.trip_id}
+              onChange={(value) => set("trip_id", value)}
+              noneLabel={t("hotels.tripNone")}
+            />
           </Field>
           <Field label={t("hotels.checkIn")}>
             <DateInput

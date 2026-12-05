@@ -42,6 +42,31 @@ def test_create_and_list_trip(client):
     assert body["items"][0]["id"] == created["id"]
 
 
+def test_trip_list_searches_name_and_route(client):
+    token = register_and_login(client, "trip_search")["access_token"]
+    headers = auth_headers(token)
+    tokyo = client.post("/api/v1/trips", json=TRIP, headers=headers).json()
+    client.post(
+        "/api/v1/trips",
+        json={
+            "name": "Alps by rail",
+            "start_date": "2026-06-01",
+            "origin": "ZRH",
+            "destination": "Milan",
+            "status": "planned",
+        },
+        headers=headers,
+    )
+
+    by_name = client.get("/api/v1/trips", params={"search": "tokyo"}, headers=headers).json()
+    assert by_name["total"] == 1
+    assert by_name["items"][0]["id"] == tokyo["id"]
+
+    by_route = client.get("/api/v1/trips", params={"search": "milan"}, headers=headers).json()
+    assert by_route["total"] == 1
+    assert by_route["items"][0]["name"] == "Alps by rail"
+
+
 def test_trip_grouping_flights(client):
     """Records carry trip_id and appear in TripDetail (spec #15/#16 decision)."""
     token = register_and_login(client, "trip_group")["access_token"]

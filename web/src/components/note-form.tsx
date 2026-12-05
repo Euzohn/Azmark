@@ -1,16 +1,14 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import type { Note, NoteInput, TripList } from "@/lib/types";
+import type { Note, NoteInput } from "@/lib/types";
 
 interface NoteFormProps {
   initial?: Note;
@@ -63,11 +61,6 @@ export function NoteForm({
 }: NoteFormProps) {
   const { t } = useI18n();
   const [form, setForm] = useState<FormState>(() => toForm(initial, initialTripId));
-  const { data: trips } = useQuery<TripList>({
-    queryKey: ["trips", { page_size: 100 }],
-    queryFn: () => api.listTrips({ page_size: 100 }),
-  });
-
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     onDirtyChange?.(true);
@@ -91,14 +84,11 @@ export function NoteForm({
             />
           </Field>
           <Field label={t("notes.trip")}>
-            <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-              <option value="">{t("notes.tripNone")}</option>
-              {trips?.items.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name}
-                </option>
-              ))}
-            </Select>
+            <TripCombobox
+              value={form.trip_id}
+              onChange={(value) => set("trip_id", value)}
+              noneLabel={t("notes.tripNone")}
+            />
           </Field>
           <Field label={t("notes.content")}>
             <Textarea

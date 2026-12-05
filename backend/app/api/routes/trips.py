@@ -37,12 +37,15 @@ router = APIRouter(prefix="/trips", tags=["trips"])
 
 @router.get("", response_model=TripList)
 def list_trips(
+    search: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     service: TripService = Depends(get_trip_service),
 ) -> TripList:
-    items, total = service.list_trips(user_id=current_user.id, page=page, page_size=page_size)
+    items, total = service.list_trips(
+        user_id=current_user.id, search=search, page=page, page_size=page_size
+    )
     return TripList(items=items, total=total, page=page, page_size=page_size)
 
 

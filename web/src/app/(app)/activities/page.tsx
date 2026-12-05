@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Plus, Search } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
@@ -11,9 +12,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fab } from "@/components/ui/fab";
 import { Input } from "@/components/ui/input";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { LIST_PAGE_SIZE, parsePage } from "@/lib/pagination";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { ActivityType } from "@/lib/types";
@@ -51,26 +54,43 @@ function formatDate(value: string | null, locale: string): string {
 function ActivitiesContent() {
   const { t, locale } = useI18n();
   usePageTitle(t("nav.activities"));
-  const [search, setSearch] = useState("");
-  const [type, setType] = useState<ActivityType | "">("");
+  const searchParams = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
+  const [type, setType] = useState<ActivityType | "">(
+    () => (searchParams.get("type") as ActivityType | null) ?? "",
+  );
+  const [page, setPage] = useState(() => parsePage(searchParams.get("page")));
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["activities", { search, type }],
+    queryKey: ["activities", { search, type, page }],
     queryFn: () =>
       api.listActivities({
         search: search || undefined,
         type: type || undefined,
-        page_size: 100,
+        page,
+        page_size: LIST_PAGE_SIZE,
       }),
   });
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
 
   useEffect(() => {
     const query = new URLSearchParams();
     if (search) query.set("search", search);
     if (type) query.set("type", type);
+    if (page > 1) query.set("page", String(page));
     const suffix = query.toString() ? `?${query.toString()}` : "";
     window.history.replaceState(null, "", `/activities${suffix}`);
-  }, [search, type]);
+  }, [search, type, page]);
+
+  const changeFilter = <T,>(setter: (value: T) => void, value: T) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -97,13 +117,13 @@ function ActivitiesContent() {
             placeholder={t("activities.searchPlaceholder")}
             aria-label={t("common.search")}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => changeFilter(setSearch, e.target.value)}
           />
         </div>
         <Select
           aria-label={t("activities.type")}
           value={type}
-          onChange={(e) => setType(e.target.value as ActivityType | "")}
+          onChange={(e) => changeFilter(setType, e.target.value as ActivityType | "")}
           className="sm:w-48"
         >
           <option value="">{t("activities.filterAll")}</option>
@@ -175,6 +195,14 @@ function ActivitiesContent() {
               </div>
             </Link>
           ))}
+          <Pagination
+            page={page}
+            total={data.total}
+            pageSize={LIST_PAGE_SIZE}
+            onPage={changePage}
+            label={t("common.pagination")}
+            className="mt-2"
+          />
         </div>
       )}
 

@@ -1,16 +1,14 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { api } from "@/lib/api";
 import { fromZonedInput, toLocalInput } from "@/lib/datetime";
 import { useI18n } from "@/lib/i18n";
-import type { Photo, PhotoInput, TripList } from "@/lib/types";
+import type { Photo, PhotoInput } from "@/lib/types";
 
 interface PhotoFormProps {
   initial: Photo;
@@ -87,11 +85,6 @@ export function PhotoForm({
 }: PhotoFormProps) {
   const { t } = useI18n();
   const [form, setForm] = useState<FormState>(() => toForm(initial));
-  const { data: trips } = useQuery<TripList>({
-    queryKey: ["trips", { page_size: 100 }],
-    queryFn: () => api.listTrips({ page_size: 100 }),
-  });
-
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     onDirtyChange?.(true);
@@ -149,14 +142,11 @@ export function PhotoForm({
             <span className="text-xs text-muted-foreground">{t("photos.locationHint")}</span>
           </div>
           <Field label={t("photos.trip")}>
-            <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-              <option value="">{t("photos.tripNone")}</option>
-              {trips?.items.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name}
-                </option>
-              ))}
-            </Select>
+            <TripCombobox
+              value={form.trip_id}
+              onChange={(value) => set("trip_id", value)}
+              noneLabel={t("photos.tripNone")}
+            />
           </Field>
         </CardContent>
       </Card>

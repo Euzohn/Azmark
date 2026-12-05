@@ -1,8 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { PlaceCombobox } from "@/components/place-combobox";
+import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CurrencySelect } from "@/components/ui/currency-select";
@@ -10,16 +11,9 @@ import { DateTimeLocalInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
 import { fromZonedInput, toLocalInput } from "@/lib/datetime";
 import { useI18n } from "@/lib/i18n";
-import type {
-  Activity,
-  ActivityInput,
-  ActivityType,
-  PlaceList,
-  TripList,
-} from "@/lib/types";
+import type { Activity, ActivityInput, ActivityType } from "@/lib/types";
 
 const TYPES: ActivityType[] = [
   "sightseeing",
@@ -112,15 +106,6 @@ export function ActivityForm({
   const { t } = useI18n();
   const [form, setForm] = useState<FormState>(() => toForm(initial));
   const [windowError, setWindowError] = useState(false);
-  const { data: trips } = useQuery<TripList>({
-    queryKey: ["trips", { page_size: 100 }],
-    queryFn: () => api.listTrips({ page_size: 100 }),
-  });
-  const { data: places } = useQuery<PlaceList>({
-    queryKey: ["places", { page_size: 100 }],
-    queryFn: () => api.listPlaces({ page_size: 100 }),
-  });
-
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     onDirtyChange?.(true);
@@ -160,25 +145,18 @@ export function ActivityForm({
             </Select>
           </Field>
           <Field label={t("activities.trip")}>
-            <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-              <option value="">{t("activities.tripNone")}</option>
-              {trips?.items.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name}
-                </option>
-              ))}
-            </Select>
+            <TripCombobox
+              value={form.trip_id}
+              onChange={(value) => set("trip_id", value)}
+              noneLabel={t("activities.tripNone")}
+            />
           </Field>
           <Field label={t("activities.place")}>
-            <Select value={form.place_id} onChange={(e) => set("place_id", e.target.value)}>
-              <option value="">{t("activities.placeNone")}</option>
-              {places?.items.map((place) => (
-                <option key={place.id} value={place.id}>
-                  {place.name}
-                  {place.city ? ` · ${place.city}` : ""}
-                </option>
-              ))}
-            </Select>
+            <PlaceCombobox
+              value={form.place_id}
+              onChange={(value) => set("place_id", value)}
+              noneLabel={t("activities.placeNone")}
+            />
           </Field>
           <Field label={t("activities.startAt")}>
             <DateTimeLocalInput

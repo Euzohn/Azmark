@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   Backpack,
@@ -23,6 +23,7 @@ import { AirlineLogo } from "@/components/airline-logo";
 import { AirportName } from "@/components/airport-name";
 import { FlightStatusBadge } from "@/components/status-badge";
 import { PageHeader } from "@/components/page-header";
+import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -254,9 +255,35 @@ function RecordsContent() {
     requestAnimationFrame(() => window.scrollTo(0, y));
   }, [listReady]);
 
-  const tripNames = new Map<string, string>(
-    (trips?.items ?? []).map((trip) => [trip.id, trip.name] as const),
+  const knownTripNames = useMemo(
+    () => new Map((trips?.items ?? []).map((trip) => [trip.id, trip.name] as const)),
+    [trips],
   );
+  const visibleTripIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          [...(data?.items ?? []), ...(timeline ?? [])]
+            .map((record) => record.trip_id)
+            .filter((id): id is string => typeof id === "string" && !knownTripNames.has(id)),
+        ),
+      ),
+    [data, timeline, knownTripNames],
+  );
+  const missingTrips = useQueries({
+    queries: visibleTripIds.map((tripId) => ({
+      queryKey: ["trip", tripId],
+      queryFn: () => api.getTrip(tripId),
+      staleTime: 60_000,
+    })),
+  });
+  const tripNames = useMemo(() => {
+    const names = new Map(knownTripNames);
+    missingTrips.forEach((query, index) => {
+      if (query.data) names.set(visibleTripIds[index], query.data.name);
+    });
+    return names;
+  }, [knownTripNames, missingTrips, visibleTripIds]);
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   const hasFilters = Boolean(
     search || typeFilter || statusFilter || tripFilter || dateFrom || dateTo,
@@ -447,18 +474,12 @@ function RecordsContent() {
               <span className="text-xs font-medium text-muted-foreground">
                 {t("records.filter.trip")}
               </span>
-              <Select
+              <TripCombobox
                 value={tripFilter}
-                onChange={(event) => change(setTripFilter, event.target.value)}
+                onChange={(value) => change(setTripFilter, value)}
                 className="w-full text-sm"
-              >
-                <option value="">{t("records.filter.all")}</option>
-                {trips?.items.map((trip) => (
-                  <option key={trip.id} value={trip.id}>
-                    {trip.name}
-                  </option>
-                ))}
-              </Select>
+                noneLabel={t("records.filter.all")}
+              />
             </label>
 
             <label className="flex flex-col gap-1.5">

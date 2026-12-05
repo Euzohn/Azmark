@@ -12,15 +12,16 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fab } from "@/components/ui/fab";
 import { Input } from "@/components/ui/input";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { LIST_PAGE_SIZE, parsePage } from "@/lib/pagination";
 import { saveScroll, takeScroll } from "@/lib/scroll-memory";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { ExpenseCategory, ExpenseFilters } from "@/lib/types";
 
-const PAGE_SIZE = 20;
 type ExpenseSort = NonNullable<ExpenseFilters["sort"]>;
 
 const CATEGORIES: ExpenseCategory[] = [
@@ -31,11 +32,6 @@ const CATEGORIES: ExpenseCategory[] = [
   "entertainment",
   "other",
 ];
-
-function parseExpensePage(value: string | null): number {
-  const page = Number(value);
-  return Number.isSafeInteger(page) && page > 0 ? page : 1;
-}
 
 function parseExpenseSort(value: string | null): ExpenseSort {
   return value === "oldest" || value === "amount" || value === "created" ? value : "newest";
@@ -63,7 +59,7 @@ function ExpensesContent() {
   const [sort, setSort] = useState<ExpenseSort>(() =>
     parseExpenseSort(searchParams.get("sort")),
   );
-  const [page, setPage] = useState(() => parseExpensePage(searchParams.get("page")));
+  const [page, setPage] = useState(() => parsePage(searchParams.get("page")));
   const tripId = searchParams.get("trip_id") ?? "";
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -75,7 +71,7 @@ function ExpensesContent() {
         trip_id: tripId || undefined,
         sort,
         page,
-        page_size: PAGE_SIZE,
+        page_size: LIST_PAGE_SIZE,
       }),
   });
 
@@ -91,14 +87,7 @@ function ExpensesContent() {
     window.history.replaceState(null, "", `/expenses${suffix}`);
   }, [search, category, tripId, sort, page]);
 
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
-
-  // A deletion on the last page can leave the requested page out of range.
-  useEffect(() => {
-    // The response is the external source of truth for how many pages remain.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (data && page > pages) setPage(pages);
-  }, [data, page, pages]);
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
 
   const changeFilter = <T,>(setter: (value: T) => void, value: T) => {
     setter(value);
@@ -246,35 +235,14 @@ function ExpensesContent() {
             </Link>
           ))}
 
-          {pages > 1 ? (
-            <nav
-              aria-label={t("expenses.pagination")}
-              className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-t border-border pt-4"
-            >
-              <Button
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => changePage(Math.max(1, page - 1))}
-                className="min-h-11 w-full"
-              >
-                {t("common.previous")}
-              </Button>
-              <span
-                aria-live="polite"
-                className="whitespace-nowrap px-1 text-center text-xs text-muted-foreground sm:text-sm"
-              >
-                {t("common.pageOf", { page, pages })}
-              </span>
-              <Button
-                variant="outline"
-                disabled={page >= pages}
-                onClick={() => changePage(Math.min(pages, page + 1))}
-                className="min-h-11 w-full"
-              >
-                {t("common.next")}
-              </Button>
-            </nav>
-          ) : null}
+          <Pagination
+            page={page}
+            total={data.total}
+            pageSize={LIST_PAGE_SIZE}
+            onPage={changePage}
+            label={t("common.pagination")}
+            className="mt-2"
+          />
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models.activity import Activity
@@ -22,15 +22,24 @@ class TripRepository:
         self,
         *,
         user_id: uuid.UUID,
+        search: str | None = None,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[Trip], int]:
-        total = self.db.scalar(
-            select(func.count()).select_from(Trip).where(Trip.user_id == user_id)
-        )
+        filters = [Trip.user_id == user_id]
+        if search:
+            like = f"%{search}%"
+            filters.append(
+                or_(
+                    Trip.name.ilike(like),
+                    Trip.origin.ilike(like),
+                    Trip.destination.ilike(like),
+                )
+            )
+        total = self.db.scalar(select(func.count()).select_from(Trip).where(*filters))
         stmt = (
             select(Trip)
-            .where(Trip.user_id == user_id)
+            .where(*filters)
             .order_by(
                 Trip.start_date.desc().nullslast(),
                 Trip.created_at.desc(),

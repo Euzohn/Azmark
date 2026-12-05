@@ -367,6 +367,7 @@ export interface ExpenseFilters {
   trip_id?: string;
   source_type?: ExpenseSourceType;
   source_id?: string;
+  unlinked?: boolean;
   date_from?: string;
   date_to?: string;
   sort?: "newest" | "oldest" | "amount" | "created";

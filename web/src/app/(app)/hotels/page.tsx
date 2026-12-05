@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fab } from "@/components/ui/fab";
 import { Input } from "@/components/ui/input";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { LIST_PAGE_SIZE, parsePage } from "@/lib/pagination";
 import { saveScroll, takeScroll } from "@/lib/scroll-memory";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
@@ -29,17 +31,38 @@ function HotelsContent() {
   usePageTitle(t("nav.hotels"));
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
+  const [page, setPage] = useState(() => parsePage(searchParams.get("page")));
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["hotels", { search }],
-    queryFn: () => api.listHotels({ search: search || undefined, page_size: 100 }),
+    queryKey: ["hotels", { search, page }],
+    queryFn: () =>
+      api.listHotels({ search: search || undefined, page, page_size: LIST_PAGE_SIZE }),
   });
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
 
   // Keep the search term in the URL so it survives the trip to a detail page.
   useEffect(() => {
-    const query = search ? `?search=${encodeURIComponent(search)}` : "";
-    window.history.replaceState(null, "", `/hotels${query}`);
-  }, [search]);
+    const query = new URLSearchParams();
+    if (search) query.set("search", search);
+    if (page > 1) query.set("page", String(page));
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    window.history.replaceState(null, "", `/hotels${suffix}`);
+  }, [search, page]);
+
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
+  const returnParams = new URLSearchParams();
+  if (search) returnParams.set("search", search);
+  if (page > 1) returnParams.set("page", String(page));
+  const returnHref = `/hotels${returnParams.toString() ? `?${returnParams.toString()}` : ""}`;
 
   // Coming back from a hotel detail page, restore where the user left off.
   // Next.js scrolls to top on every push navigation, so restore once the list
@@ -78,7 +101,7 @@ function HotelsContent() {
           placeholder={t("hotels.searchPlaceholder")}
           aria-label={t("common.search")}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => changeSearch(e.target.value)}
         />
       </div>
 
@@ -117,8 +140,8 @@ function HotelsContent() {
           {data.items.map((hotel) => (
             <Link
               key={hotel.id}
-              href={`/hotels/${hotel.id}?from=${encodeURIComponent(search ? `/hotels?search=${encodeURIComponent(search)}` : "/hotels")}`}
-              onClick={() => saveScroll(window.location.pathname + window.location.search)}
+              href={`/hotels/${hotel.id}?from=${encodeURIComponent(returnHref)}`}
+              onClick={() => saveScroll(returnHref)}
               className="group grid items-center gap-3 border-b border-border bg-card px-4 py-4 last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] lg:gap-5 lg:px-5"
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -147,6 +170,14 @@ function HotelsContent() {
               </div>
             </Link>
           ))}
+          <Pagination
+            page={page}
+            total={data.total}
+            pageSize={LIST_PAGE_SIZE}
+            onPage={changePage}
+            label={t("common.pagination")}
+            className="mt-2"
+          />
         </div>
       )}
 

@@ -144,6 +144,29 @@ def test_reject_leaves_no_record(client, db):
     assert db.scalar(select(TransportRecord)) is None
 
 
+def test_resolved_filter_is_applied_before_pagination(client):
+    secret, headers = _make_write_token(client, "pa_resolved_filter")
+    pending = _propose_create(client, secret)
+    rejected = _propose_create(client, secret)
+    client.post(f"/api/v1/pending-actions/{rejected['pending_action_id']}/reject", headers=headers)
+
+    resolved = client.get(
+        "/api/v1/pending-actions",
+        params={"status": "resolved", "page_size": 1},
+        headers=headers,
+    ).json()
+    assert resolved["total"] == 1
+    assert resolved["items"][0]["id"] == rejected["pending_action_id"]
+
+    pending_only = client.get(
+        "/api/v1/pending-actions",
+        params={"status": "pending"},
+        headers=headers,
+    ).json()
+    assert pending_only["total"] == 1
+    assert pending_only["items"][0]["id"] == pending["pending_action_id"]
+
+
 def test_duplicate_keeps_pending_then_force(client, db):
     secret, headers = _make_write_token(client, "pa_dup")
     # Seed an identical flight directly.

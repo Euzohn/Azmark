@@ -11,9 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { PendingAction, PendingActionStatus } from "@/lib/types";
@@ -141,16 +143,17 @@ export default function PendingActionsPage() {
   usePageTitle(t("nav.pending"));
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>("pending");
+  const [page, setPage] = useState(1);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
 
-  // "resolved" is a client-side pseudo-filter: the backend has no such status,
-  // so it pulls everything and hides pending rows below.
-  const queryStatus = filter === "all" ? undefined : filter === "pending" ? "pending" : undefined;
+  const queryStatus = filter === "all" ? undefined : filter;
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["pending-actions", filter],
-    queryFn: () => api.listPendingActions({ status: queryStatus }),
+    queryKey: ["pending-actions", filter, page],
+    queryFn: () =>
+      api.listPendingActions({ status: queryStatus, page, page_size: LIST_PAGE_SIZE }),
   });
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["pending-actions"] });
 
@@ -175,9 +178,17 @@ export default function PendingActionsPage() {
     onSuccess: () => void refresh(),
   });
 
-  const items = (data?.items ?? []).filter((item) =>
-    filter === "resolved" ? item.status !== "pending" : true,
-  );
+  const items = data?.items ?? [];
+
+  const changeFilter = (next: Filter) => {
+    setFilter(next);
+    setPage(1);
+  };
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -195,7 +206,7 @@ export default function PendingActionsPage() {
 
       <Segmented<Filter>
         value={filter}
-        onChange={setFilter}
+        onChange={changeFilter}
         options={[
           { value: "pending", label: t("pending.filterPending") },
           { value: "resolved", label: t("pending.filterResolved") },
@@ -235,6 +246,15 @@ export default function PendingActionsPage() {
               onReject={(a) => reject.mutate(a.id)}
             />
           ))}
+          {data ? (
+            <Pagination
+              page={page}
+              total={data.total}
+              pageSize={LIST_PAGE_SIZE}
+              onPage={changePage}
+              label={t("common.pagination")}
+            />
+          ) : null}
         </div>
       )}
 

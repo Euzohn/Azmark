@@ -11,13 +11,21 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fab } from "@/components/ui/fab";
 import { Input } from "@/components/ui/input";
+import { Pagination, usePageClamp } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { LIST_PAGE_SIZE, parsePage } from "@/lib/pagination";
 import { saveScroll, takeScroll } from "@/lib/scroll-memory";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { NoteFilters } from "@/lib/types";
+
+type NoteSort = NonNullable<NoteFilters["sort"]>;
+
+function parseNoteSort(value: string | null): NoteSort {
+  return value === "oldest" || value === "updated" || value === "title" ? value : "newest";
+}
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) return "—";
@@ -35,19 +43,46 @@ function NotesContent() {
   usePageTitle(t("nav.notes"));
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
-  const [sort, setSort] = useState<NoteFilters["sort"]>("newest");
+  const [sort, setSort] = useState<NoteSort>(() => parseNoteSort(searchParams.get("sort")));
+  const [page, setPage] = useState(() => parsePage(searchParams.get("page")));
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["notes", { search, sort }],
+    queryKey: ["notes", { search, sort, page }],
     queryFn: () =>
-      api.listNotes({ search: search || undefined, sort, page_size: 100 }),
+      api.listNotes({
+        search: search || undefined,
+        sort,
+        page,
+        page_size: LIST_PAGE_SIZE,
+      }),
   });
+  usePageClamp(page, data?.total, LIST_PAGE_SIZE, setPage);
 
-  // Keep the search term in the URL so it survives the trip to a detail page.
+  // Keep filters and the current page in the URL for detail-page return.
   useEffect(() => {
-    const query = search ? `?search=${encodeURIComponent(search)}` : "";
-    window.history.replaceState(null, "", `/notes${query}`);
-  }, [search]);
+    const query = new URLSearchParams();
+    if (search) query.set("search", search);
+    if (sort !== "newest") query.set("sort", sort);
+    if (page > 1) query.set("page", String(page));
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    window.history.replaceState(null, "", `/notes${suffix}`);
+  }, [search, sort, page]);
+
+  const changeFilter = <T,>(setter: (value: T) => void, value: T) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const changePage = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
+  const returnParams = new URLSearchParams();
+  if (search) returnParams.set("search", search);
+  if (sort !== "newest") returnParams.set("sort", sort);
+  if (page > 1) returnParams.set("page", String(page));
+  const returnHref = `/notes${returnParams.toString() ? `?${returnParams.toString()}` : ""}`;
 
   const scrollRestored = useRef(false);
   useEffect(() => {
@@ -82,13 +117,13 @@ function NotesContent() {
             placeholder={t("notes.searchPlaceholder")}
             aria-label={t("common.search")}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => changeFilter(setSearch, e.target.value)}
           />
         </div>
         <Select
           aria-label={t("notes.sort.newest")}
           value={sort}
-          onChange={(e) => setSort(e.target.value as NoteFilters["sort"])}
+          onChange={(e) => changeFilter(setSort, e.target.value as NoteSort)}
           className="sm:w-44"
         >
           <option value="newest">{t("notes.sort.newest")}</option>
@@ -133,10 +168,8 @@ function NotesContent() {
           {data.items.map((note) => (
             <Link
               key={note.id}
-              href={`/notes/${note.id}?from=${encodeURIComponent(
-                search ? `/notes?search=${encodeURIComponent(search)}` : "/notes",
-              )}`}
-              onClick={() => saveScroll(window.location.pathname + window.location.search)}
+              href={`/notes/${note.id}?from=${encodeURIComponent(returnHref)}`}
+              onClick={() => saveScroll(returnHref)}
               className="group grid items-center gap-3 border-b border-border bg-card px-4 py-4 last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_8rem] lg:gap-5 lg:px-5"
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -158,6 +191,14 @@ function NotesContent() {
               </div>
             </Link>
           ))}
+          <Pagination
+            page={page}
+            total={data.total}
+            pageSize={LIST_PAGE_SIZE}
+            onPage={changePage}
+            label={t("common.pagination")}
+            className="mt-2"
+          />
         </div>
       )}
 

@@ -1,12 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DateInput, DateTimeLocalInput } from "@/components/ui/date-input";
+import { EntityCombobox, type EntityOption } from "@/components/ui/entity-combobox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +24,6 @@ import type {
   ExpenseSourceType,
   Hotel,
   TimelineRecord,
-  TripList,
 } from "@/lib/types";
 
 export interface ExpenseSourceRef {
@@ -47,7 +48,9 @@ const SOURCE_LABEL_KEYS: Record<ExpenseSourceType, TranslationKey> = {
 
 const SOURCE_TYPES: ExpenseSourceType[] = ["transport", "hotel", "activity"];
 
-function transportOptionLabel(record: TimelineRecord): string {
+function transportOptionLabel(
+  record: Pick<TimelineRecord, "id" | "origin" | "destination" | "service_number" | "carrier">,
+): string {
   const route = [record.origin, record.destination].filter(Boolean).join(" → ");
   const service = record.service_number || record.carrier || "";
   return [service, route].filter(Boolean).join(" · ") || record.id;
@@ -164,60 +167,64 @@ export function ExpenseForm({
   );
   const sourceBound = form.source_type !== "" && form.source_id !== "";
   const sourceIncomplete = form.source_type !== "" && form.source_id === "";
-  const { data: trips } = useQuery<TripList>({
-    queryKey: ["trips", { page_size: 100 }],
-    queryFn: () => api.listTrips({ page_size: 100 }),
-  });
+  const fetchSourceOptions = useCallback(
+    async (query: string): Promise<EntityOption[]> => {
+      if (form.source_type === "transport") {
+        const result = await api.listRecords({
+          search: query || undefined,
+          sort: "newest",
+          page_size: 20,
+        });
+        return result.items.map((record) => ({
+          value: record.id,
+          label: transportOptionLabel(record),
+          hint: [record.carrier, record.departure_time?.slice(0, 10)]
+            .filter(Boolean)
+            .join(" · "),
+        }));
+      }
+      if (form.source_type === "hotel") {
+        const result = await api.listHotels({
+          search: query || undefined,
+          sort: "newest",
+          page_size: 20,
+        });
+        return result.items.map((hotel) => ({
+          value: hotel.id,
+          label: hotelOptionLabel(hotel),
+          hint: hotel.address ?? undefined,
+        }));
+      }
+      if (form.source_type === "activity") {
+        const result = await api.listActivities({
+          search: query || undefined,
+          sort: "newest",
+          page_size: 20,
+        });
+        return result.items.map((activity) => ({
+          value: activity.id,
+          label: activityOptionLabel(activity),
+          hint: activity.place?.city ?? undefined,
+        }));
+      }
+      return [];
+    },
+    [form.source_type],
+  );
 
-  const transportSources = useQuery({
-    queryKey: ["records", { page_size: 100, sort: "newest" }],
-    queryFn: () => api.listRecords({ page_size: 100, sort: "newest" }),
-    enabled: form.source_type === "transport",
+  const selectedSource = useQuery({
+    queryKey: ["expense-source-option", form.source_type, form.source_id],
+    queryFn: async (): Promise<string> => {
+      if (form.source_type === "transport") {
+        return transportOptionLabel(await api.getRecord(form.source_id));
+      }
+      if (form.source_type === "hotel") {
+        return hotelOptionLabel(await api.getHotel(form.source_id));
+      }
+      return activityOptionLabel(await api.getActivity(form.source_id));
+    },
+    enabled: sourceBound,
   });
-  const hotelSources = useQuery({
-    queryKey: ["hotels", { page_size: 100, sort: "newest" }],
-    queryFn: () => api.listHotels({ page_size: 100, sort: "newest" }),
-    enabled: form.source_type === "hotel",
-  });
-  const activitySources = useQuery({
-    queryKey: ["activities", { page_size: 100, sort: "newest" }],
-    queryFn: () => api.listActivities({ page_size: 100, sort: "newest" }),
-    enabled: form.source_type === "activity",
-  });
-
-  const sourceOptions = useMemo(() => {
-    if (form.source_type === "transport") {
-      return (transportSources.data?.items ?? []).map((record) => ({
-        id: record.id,
-        label: transportOptionLabel(record),
-      }));
-    }
-    if (form.source_type === "hotel") {
-      return (hotelSources.data?.items ?? []).map((hotel) => ({
-        id: hotel.id,
-        label: hotelOptionLabel(hotel),
-      }));
-    }
-    if (form.source_type === "activity") {
-      return (activitySources.data?.items ?? []).map((activity) => ({
-        id: activity.id,
-        label: activityOptionLabel(activity),
-      }));
-    }
-    return [];
-  }, [
-    form.source_type,
-    transportSources.data,
-    hotelSources.data,
-    activitySources.data,
-  ]);
-
-  const sourceLoading =
-    (form.source_type === "transport" && transportSources.isLoading) ||
-    (form.source_type === "hotel" && hotelSources.isLoading) ||
-    (form.source_type === "activity" && activitySources.isLoading);
-  const currentSourceMissing =
-    form.source_id !== "" && !sourceOptions.some((option) => option.id === form.source_id);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -265,27 +272,14 @@ export function ExpenseForm({
           {form.source_type !== "" ? (
             <div className="sm:col-span-2">
               <Field label={t("expenses.sourceRecord")}>
-                <Select
+                <EntityCombobox
                   value={form.source_id}
-                  disabled={sourceLoading}
-                  onChange={(e) => set("source_id", e.target.value)}
-                >
-                  <option value="">
-                    {sourceLoading
-                      ? t("expenses.sourceLoading")
-                      : sourceOptions.length > 0
-                        ? t("expenses.sourceSelectPlaceholder")
-                        : t("expenses.sourceEmpty")}
-                  </option>
-                  {currentSourceMissing ? (
-                    <option value={form.source_id}>{t("expenses.sourceCurrent")}</option>
-                  ) : null}
-                  {sourceOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
+                  selectedLabel={selectedSource.data}
+                  onChange={(value) => set("source_id", value)}
+                  fetchOptions={fetchSourceOptions}
+                  placeholder={t("expenses.sourceSelectPlaceholder")}
+                  emptyText={t("expenses.sourceEmpty")}
+                />
               </Field>
             </div>
           ) : null}
@@ -295,14 +289,11 @@ export function ExpenseForm({
                 {t("expenses.sourceHint")}
               </div>
             ) : (
-              <Select value={form.trip_id} onChange={(e) => set("trip_id", e.target.value)}>
-                <option value="">{t("expenses.tripNone")}</option>
-                {trips?.items.map((trip) => (
-                  <option key={trip.id} value={trip.id}>
-                    {trip.name}
-                  </option>
-                ))}
-              </Select>
+              <TripCombobox
+                value={form.trip_id}
+                onChange={(value) => set("trip_id", value)}
+                noneLabel={t("expenses.tripNone")}
+              />
             )}
           </Field>
           {sourceIncomplete ? (

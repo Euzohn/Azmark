@@ -321,6 +321,7 @@ export const api = {
     if (params.trip_id) query.set("trip_id", params.trip_id);
     if (params.source_type) query.set("source_type", params.source_type);
     if (params.source_id) query.set("source_id", params.source_id);
+    if (params.unlinked) query.set("unlinked", "true");
     if (params.date_from) query.set("date_from", params.date_from);
     if (params.date_to) query.set("date_to", params.date_to);
     if (params.sort) query.set("sort", params.sort);
@@ -475,8 +476,9 @@ export const api = {
   deleteOtherTransport: (id: string) =>
     request<void>(`/other-transports/${id}`, { method: "DELETE" }),
 
-  listTrips: (params: { page?: number; page_size?: number } = {}) => {
+  listTrips: (params: { search?: string; page?: number; page_size?: number } = {}) => {
     const query = new URLSearchParams();
+    if (params.search) query.set("search", params.search);
     if (params.page) query.set("page", String(params.page));
     if (params.page_size) query.set("page_size", String(params.page_size));
     const suffix = query.toString() ? `?${query.toString()}` : "";
