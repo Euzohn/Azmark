@@ -8,7 +8,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default:
-           "bg-primary text-primary-foreground hover:brightness-110",
+           "primary-action text-primary-foreground hover:brightness-[1.04]",
         outline:
            "border border-border bg-card text-foreground hover:border-primary/40 hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",

@@ -21,6 +21,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var p=localStorage.getItem('azmark-palette');if(p!=='tidal'&&p!=='harbor'&&p!=='moss')p='tidal';document.documentElement.dataset.palette=p;var t=localStorage.getItem('azmark-theme');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){document.documentElement.dataset.palette='tidal'}})();`,
+          }}
+        />
+      </head>
       <body
         className={`${GeistSans.variable} ${Playfair.variable} min-h-screen bg-background text-foreground antialiased`}
       >

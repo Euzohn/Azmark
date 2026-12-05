@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Branded loading animation: a saffron marker travels along the Z path and
+ * Branded loading animation: a primary-colour marker travels along the Z path and
  * arrives at the destination dot. The symbol body uses `currentColor` and the
- * marker / destination use `var(--primary)` (saffron), so the loader adapts to
- * the active theme (ink-on-paper or paper-on-ink).
+ * marker / destination use `var(--primary)`, so the loader adapts to the
+ * active palette and appearance.
  *
  * Source shape: assets/loading/azmark-loader.svg. Respects
  * prefers-reduced-motion (the travelling marker is hidden; the static

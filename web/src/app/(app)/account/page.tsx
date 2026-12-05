@@ -1,6 +1,6 @@
 "use client";
 
-import { Database, Plug, ScrollText, Shield, UserRound, UserCog } from "lucide-react";
+import { Database, Palette, Plug, ScrollText, Shield, UserRound, UserCog } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 
@@ -16,11 +16,18 @@ import { AuditPanel } from "@/components/audit-panel";
 import { DataPanel } from "@/components/data-panel";
 import { SettingsPanel } from "@/components/settings-panel";
 
-type AccountTab = "profile" | "integrations" | "security" | "data" | "audit" | "admin";
+type AccountTab =
+  | "profile"
+  | "appearance"
+  | "integrations"
+  | "security"
+  | "data"
+  | "audit"
+  | "admin";
 
 function parseTab(value: string | null, allowAdmin: boolean): AccountTab {
   if (value === "data" || value === "audit") return value;
-  if (value === "integrations" || value === "security") return value;
+  if (value === "appearance" || value === "integrations" || value === "security") return value;
   if (value === "admin" && allowAdmin) return "admin";
   return "profile";
 }
@@ -37,6 +44,7 @@ function AccountContent() {
   const options = useMemo<SegmentedOption<AccountTab>[]>(
     () => [
       { value: "profile", label: t("account.tabs.profile"), icon: UserRound },
+      { value: "appearance", label: t("account.tabs.appearance"), icon: Palette },
       { value: "integrations", label: t("account.tabs.integrations"), icon: Plug },
       { value: "security", label: t("account.tabs.security"), icon: Shield },
       { value: "data", label: t("account.tabs.data"), icon: Database },
@@ -63,6 +71,7 @@ function AccountContent() {
 
       <div className="animate-fade-in">
         {tab === "profile" ? <SettingsPanel embedded section="profile" /> : null}
+        {tab === "appearance" ? <SettingsPanel embedded section="appearance" /> : null}
         {tab === "integrations" ? <SettingsPanel embedded section="integrations" /> : null}
         {tab === "security" ? <SettingsPanel embedded section="security" /> : null}
         {tab === "data" ? <DataPanel embedded /> : null}

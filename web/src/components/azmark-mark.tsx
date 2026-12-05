@@ -1,10 +1,9 @@
 /**
  * Azmark "folded AZ" monogram. The symbol body uses `currentColor` so it
- * adapts to the tile it sits in; the destination dot uses `var(--primary)`
- * (saffron) which also flips with the theme, giving correct contrast whether
- * the tile is ink-on-paper or paper-on-ink.
+ * adapts to the tile it sits in; the destination dot uses the active
+ * palette's primary, so the mark changes with the user's colour family.
  *
- * Shape sourced from the azmark-svg brand set, palette is "Ink & Saffron".
+ * Shape sourced from the azmark-svg brand set; colour comes from the theme.
  */
 export function AzmarkMark({ className }: { className?: string }) {
   return (

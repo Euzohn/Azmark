@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /**
  * Dependency-free charts for the dashboard and statistics pages.
  *
- * They deliberately stay inside the "Ink & Saffron" system: one accent hue,
+ * They deliberately stay inside one semantic colour system: one primary hue,
  * warm neutrals, no extra chart palette. Bars are plain DOM (crisp at any
  * width, trivially responsive), the donut is SVG so the arcs stay exact.
  * Every chart carries an accessible summary and per-item labels.

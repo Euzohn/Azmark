@@ -3,8 +3,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Azmark travel archive — neutral reading surfaces with a restrained amber
- * accent. Semantic status colors are reserved for success, warning and danger.
+ * Azmark travel archive — neutral reading surfaces with three complete,
+ * user-selectable colour families. Brand colour is layered rather than flat:
+ * primary drives actions, primary-deep anchors gradients, and primary-soft
+ * carries selected/navigation surfaces. Warning keeps its amber semantics.
  */
 :root {
   color-scheme: light;
@@ -20,11 +22,13 @@
 
   --border: #dde2e7;
 
-  --primary: #b45309;
-  --primary-foreground: #fbf6ef;
+  --primary: #245b64;
+  --primary-foreground: #ffffff;
+  --primary-deep: #19464d;
+  --primary-soft: #e7f0f0;
 
-  --accent: #f7efe3;
-  --accent-foreground: #7a4a0e;
+  --accent: #e7f0f0;
+  --accent-foreground: #19464d;
 
   --danger: #a8342b;
   --danger-foreground: #fbf6ef;
@@ -35,12 +39,41 @@
   --warning: #96670c;
   --warning-foreground: #fbf6ef;
 
-  --ring: #b45309;
+  --ring: #245b64;
 
   /* Transport-mode hues, shared with the map layers (flights / rail / other). */
-  --mode-flight: #b45309;
-  --mode-train: #0f766e;
+  --mode-flight: #245b64;
+  --mode-train: #4a7653;
   --mode-other: #2563eb;
+
+  /* Point categories stay distinct inside the current brand family. */
+  --map-place: #2563eb;
+  --map-hotel: #c66b4e;
+  --map-photo: #7c3aed;
+}
+
+:root[data-palette="harbor"] {
+  --primary: #315a72;
+  --primary-foreground: #ffffff;
+  --primary-deep: #244a5f;
+  --primary-soft: #e8f0f4;
+  --accent: #e8f0f4;
+  --accent-foreground: #244a5f;
+  --ring: #315a72;
+  --mode-flight: #315a72;
+  --mode-train: #4e7468;
+}
+
+:root[data-palette="moss"] {
+  --primary: #4b6245;
+  --primary-foreground: #ffffff;
+  --primary-deep: #3d5338;
+  --primary-soft: #edf1e8;
+  --accent: #edf1e8;
+  --accent-foreground: #3d5338;
+  --ring: #4b6245;
+  --mode-flight: #4b6245;
+  --mode-train: #376e6d;
 }
 
 .dark {
@@ -57,12 +90,6 @@
 
   --border: #303a46;
 
-  --primary: #e0a737;
-  --primary-foreground: #1a140a;
-
-  --accent: #30291e;
-  --accent-foreground: #d4b076;
-
   --danger: #e0836f;
   --danger-foreground: #2a1410;
 
@@ -72,11 +99,46 @@
   --warning: #d9ad62;
   --warning-foreground: #2a1f0c;
 
-  --ring: #e0a737;
-
-  --mode-flight: #e0a737;
-  --mode-train: #61b8a8;
   --mode-other: #7aa2f7;
+  --map-place: #7aa2f7;
+  --map-hotel: #d98a70;
+  --map-photo: #a78bfa;
+}
+
+.dark[data-palette="tidal"] {
+  --primary: #72c7c3;
+  --primary-foreground: #0b2b31;
+  --primary-deep: #459a98;
+  --primary-soft: #1b3033;
+  --accent: #1b3033;
+  --accent-foreground: #a8dad5;
+  --ring: #72c7c3;
+  --mode-flight: #72c7c3;
+  --mode-train: #93c59b;
+}
+
+.dark[data-palette="harbor"] {
+  --primary: #88bace;
+  --primary-foreground: #102c38;
+  --primary-deep: #5d9eb6;
+  --primary-soft: #1b303a;
+  --accent: #1b303a;
+  --accent-foreground: #b5d8e4;
+  --ring: #88bace;
+  --mode-flight: #88bace;
+  --mode-train: #8fc2b0;
+}
+
+.dark[data-palette="moss"] {
+  --primary: #b7c99d;
+  --primary-foreground: #28311f;
+  --primary-deep: #8eaa75;
+  --primary-soft: #293227;
+  --accent: #293227;
+  --accent-foreground: #ccddb5;
+  --ring: #b7c99d;
+  --mode-flight: #b7c99d;
+  --mode-train: #8fc6c3;
 }
 
 @theme inline {
@@ -89,6 +151,8 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-soft: var(--primary-soft);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-danger: var(--danger);
@@ -109,13 +173,43 @@
   background: color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
+.primary-action {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 92%, white),
+    var(--primary) 55%,
+    var(--primary-deep)
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--primary-foreground) 18%, transparent),
+    0 1px 2px color-mix(in srgb, var(--primary-deep) 20%, transparent);
+}
+
+.brand-progress {
+  background-image: linear-gradient(
+    90deg,
+    var(--primary),
+    color-mix(in srgb, var(--primary) 68%, var(--mode-train)),
+    var(--primary-deep)
+  );
+}
+
+.nav-active-surface {
+  color: var(--accent-foreground);
+  background: linear-gradient(
+    90deg,
+    var(--primary-soft),
+    color-mix(in srgb, var(--primary-soft) 42%, transparent)
+  );
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 /*
  * Sidebar navigation scroll area — a thin scrollbar drawn in the palette's
- * own language (muted thumb, saffron on hover) instead of the browser
+ * own language (muted thumb, brand tint on hover) instead of the browser
  * default. Only visible when the nav overflows on short viewports.
  */
 .nav-scroll {
@@ -232,7 +326,7 @@ body {
 /*
  * Wrapped report canvas — a report surface that follows the app theme. In
  * light mode it inherits the app's own tokens (so it never jars against the
- * surrounding page) and adds only a whisper of saffron / teal glow plus film
+ * surrounding page) and adds only a whisper of brand / secondary glow plus film
  * grain; in dark mode it becomes a self-contained cinematic night palette.
  * Shared components (charts, pills, tooltips) read the same tokens, so they
  * adapt automatically in either theme.
@@ -260,20 +354,6 @@ body {
   --muted: #2a241c;
   --muted-foreground: #a89e8d;
   --border: #3a332a;
-  --primary: #e8b04b;
-  --primary-foreground: #1a140a;
-  --accent: #2e2618;
-  --accent-foreground: #e3c088;
-  --danger: #e0836f;
-  --danger-foreground: #2a1410;
-  --success: #8fb07a;
-  --success-foreground: #16210f;
-  --warning: #d9ad62;
-  --warning-foreground: #2a1f0c;
-  --ring: #e8b04b;
-  --mode-flight: #e8b04b;
-  --mode-train: #5fc4b0;
-  --mode-other: #8fb0e8;
 
   background:
     radial-gradient(
@@ -299,8 +379,8 @@ body {
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-/* The cover year reads as warm metal: ink (light) / paper (dark) fading into
- * the theme's saffron, so it stays legible on either canvas. */
+/* The cover year reads as a layered brand mark: ink fades into the active
+ * palette's primary, so it stays legible on either canvas. */
 .wrapped-year {
   background-image: linear-gradient(180deg, var(--foreground) 14%, var(--primary) 92%);
   -webkit-background-clip: text;

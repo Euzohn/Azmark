@@ -54,11 +54,11 @@ type LayerFilter = "all" | "flights" | "ground" | "places" | "hotels" | "photos"
 // Colours mirror the map layers, so the filter row doubles as a legend.
 const LAYER_FILTERS = [
   { value: "all", key: "map.layers.all" },
-  { value: "flights", key: "map.layers.flights", dot: "bg-[#b45309] dark:bg-[#e0a737]" },
-  { value: "ground", key: "map.layers.ground", dot: "bg-[#0f766e] dark:bg-[#61b8a8]" },
-  { value: "places", key: "map.layers.places", dot: "bg-[#2563eb] dark:bg-[#7aa2f7]" },
-  { value: "hotels", key: "map.layers.hotels", dot: "bg-[#c66b4e] dark:bg-[#d98a70]" },
-  { value: "photos", key: "map.layers.photos", dot: "bg-[#7c3aed] dark:bg-[#a78bfa]" },
+  { value: "flights", key: "map.layers.flights", dot: "var(--mode-flight)" },
+  { value: "ground", key: "map.layers.ground", dot: "var(--mode-train)" },
+  { value: "places", key: "map.layers.places", dot: "var(--map-place)" },
+  { value: "hotels", key: "map.layers.hotels", dot: "var(--map-hotel)" },
+  { value: "photos", key: "map.layers.photos", dot: "var(--map-photo)" },
 ] as const satisfies { value: LayerFilter; key: string; dot?: string }[];
 
 // Stops closer than this collapse into one city-level label below DETAIL_ZOOM
@@ -110,6 +110,58 @@ function styleFor(theme: string): string | StyleSpecification {
   const tiles = dark ? TILES_DARK : TILES_LIGHT;
   if (tiles) return rasterStyle(tiles);
   return dark ? STYLE_DARK : STYLE_LIGHT;
+}
+
+interface MapColors {
+  flight: string;
+  ground: string;
+  hotel: string;
+  place: string;
+  photo: string;
+  stroke: string;
+  label: string;
+}
+
+function readMapColors(dark: boolean): MapColors {
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string) =>
+    styles.getPropertyValue(name).trim() || fallback;
+  return {
+    flight: read("--mode-flight", dark ? "#72c7c3" : "#245b64"),
+    ground: read("--mode-train", dark ? "#93c59b" : "#4a7653"),
+    hotel: read("--map-hotel", dark ? "#d98a70" : "#c66b4e"),
+    place: read("--map-place", dark ? "#7aa2f7" : "#2563eb"),
+    photo: read("--map-photo", dark ? "#a78bfa" : "#7c3aed"),
+    stroke: read("--background", dark ? "#12161b" : "#f6f7f8"),
+    label: read("--foreground", dark ? "#e8edf2" : "#20252b"),
+  };
+}
+
+function applyMapColors(map: MLMap, colors: MapColors) {
+  const paint = (
+    layer: string,
+    property: Parameters<MLMap["setPaintProperty"]>[1],
+    value: string,
+  ) => {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, property, value);
+  };
+
+  paint("flights-line", "line-color", colors.flight);
+  paint("ground-line", "line-color", colors.ground);
+  paint("stop-clusters-point", "circle-color", colors.flight);
+  paint("stop-clusters-point", "circle-stroke-color", colors.stroke);
+  paint("stops-point", "circle-color", colors.flight);
+  paint("stops-point", "circle-stroke-color", colors.stroke);
+  paint("hotels-point", "circle-color", colors.hotel);
+  paint("hotels-point", "circle-stroke-color", colors.stroke);
+  paint("places-point", "circle-color", colors.place);
+  paint("places-point", "circle-stroke-color", colors.stroke);
+  paint("photos-point", "circle-color", colors.photo);
+  paint("photos-point", "circle-stroke-color", colors.stroke);
+  paint("stop-clusters-label", "text-color", colors.label);
+  paint("stop-clusters-label", "text-halo-color", colors.stroke);
+  paint("stops-label", "text-color", colors.label);
+  paint("stops-label", "text-halo-color", colors.stroke);
 }
 
 function pointOf(code: string | null, lat: number | null, lon: number | null): LonLat | null {
@@ -195,7 +247,7 @@ function renderPhotoIcon(img: HTMLImageElement): ImageData | null {
 export default function MapPage() {
   const { t, locale } = useI18n();
   usePageTitle(t("nav.map"));
-  const { theme } = useTheme();
+  const { theme, palette } = useTheme();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -436,6 +488,13 @@ export default function MapPage() {
     map.setStyle(styleFor(theme));
   }, [theme, ready]);
 
+  // Palette swaps are paint-only: keep the basemap, camera and sources intact.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    applyMapColors(map, readMapColors(isDarkTheme(themeRef.current)));
+  }, [palette, ready]);
+
   // Draw routes whenever the data changes or a (new) style finishes loading.
   useEffect(() => {
     const map = mapRef.current;
@@ -649,14 +708,7 @@ export default function MapPage() {
       const photoData = { type: "FeatureCollection" as const, features: photoFeatures };
 
       const dark = isDarkTheme(themeRef.current);
-      const accent = dark ? "#e0a737" : "#b45309";
-      const groundColor = dark ? "#61b8a8" : "#0f766e";
-      const hotelColor = dark ? "#d98a70" : "#c66b4e";
-      const placeColor = dark ? "#7aa2f7" : "#2563eb";
-      const photoColor = dark ? "#a78bfa" : "#7c3aed";
-      const stroke = dark ? "#12161b" : "#f6f7f8";
-
-      const labelColor = dark ? "#e5e7eb" : "#1f2937";
+      const colors = readMapColors(dark);
 
       if (!map.getSource("flights")) {
         // promoteId lets feature-state drive the hover highlight without a
@@ -684,7 +736,7 @@ export default function MapPage() {
           source: "flights",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": accent,
+            "line-color": colors.flight,
             // Thin and faint at world zoom, heavier once you are close enough
             // to read individual routes — keeps dense bundles from turning
             // into a solid mass. Hovered routes thicken to a constant width.
@@ -705,7 +757,7 @@ export default function MapPage() {
           source: "ground",
           layout: { "line-cap": "butt", "line-join": "round" },
           paint: {
-            "line-color": groundColor,
+            "line-color": colors.ground,
             "line-width": hoverZoom(4, [
               [2, 1],
               [6, 1.5],
@@ -737,8 +789,8 @@ export default function MapPage() {
               20,
               9,
             ],
-            "circle-color": accent,
-            "circle-stroke-color": stroke,
+            "circle-color": colors.flight,
+            "circle-stroke-color": colors.stroke,
             "circle-stroke-width": 1.5,
           },
         });
@@ -749,8 +801,8 @@ export default function MapPage() {
           minzoom: DETAIL_ZOOM,
           paint: {
             "circle-radius": ["interpolate", ["linear"], ["zoom"], DETAIL_ZOOM, 3, 12, 4.5],
-            "circle-color": accent,
-            "circle-stroke-color": stroke,
+            "circle-color": colors.flight,
+            "circle-stroke-color": colors.stroke,
             "circle-stroke-width": 1.5,
           },
         });
@@ -760,8 +812,8 @@ export default function MapPage() {
           source: "hotels",
           paint: {
             "circle-radius": 5,
-            "circle-color": hotelColor,
-            "circle-stroke-color": stroke,
+            "circle-color": colors.hotel,
+            "circle-stroke-color": colors.stroke,
             "circle-stroke-width": 1.5,
           },
         });
@@ -771,8 +823,8 @@ export default function MapPage() {
           source: "places",
           paint: {
             "circle-radius": 4.5,
-            "circle-color": placeColor,
-            "circle-stroke-color": stroke,
+            "circle-color": colors.place,
+            "circle-stroke-color": colors.stroke,
             "circle-stroke-width": 1.5,
           },
         });
@@ -782,8 +834,8 @@ export default function MapPage() {
           source: "photos",
           paint: {
             "circle-radius": 3.5,
-            "circle-color": photoColor,
-            "circle-stroke-color": stroke,
+            "circle-color": colors.photo,
+            "circle-stroke-color": colors.stroke,
             "circle-stroke-width": 1,
           },
         });
@@ -821,8 +873,8 @@ export default function MapPage() {
             "symbol-sort-key": ["-", ["get", "degree"]],
           },
           paint: {
-            "text-color": labelColor,
-            "text-halo-color": stroke,
+            "text-color": colors.label,
+            "text-halo-color": colors.stroke,
             "text-halo-width": 1.4,
           },
         });
@@ -842,8 +894,8 @@ export default function MapPage() {
             "symbol-sort-key": ["-", ["get", "degree"]],
           },
           paint: {
-            "text-color": labelColor,
-            "text-halo-color": stroke,
+            "text-color": colors.label,
+            "text-halo-color": colors.stroke,
             "text-halo-width": 1.4,
           },
         });
@@ -1061,6 +1113,8 @@ export default function MapPage() {
         (map.getSource("photos") as GeoJSONSource).setData(photoData);
       }
 
+      applyMapColors(map, colors);
+
       // Fit view from the year-filtered dataset (not the layer-filtered view)
       // so toggling layers never jumps the camera, while switching years —
       // a different part of the world — always re-frames. Ground lines use
@@ -1190,7 +1244,11 @@ export default function MapPage() {
                   {"dot" in item ? (
                     <span
                       aria-hidden
-                      className={cn("h-2 w-2 shrink-0 rounded-full", item.dot)}
+                      className={cn(
+                        "h-2 w-2 shrink-0 rounded-full transition-shadow",
+                        layer === item.value && "ring-2 ring-card/70",
+                      )}
+                      style={{ backgroundColor: item.dot }}
                     />
                   ) : null}
                   {t(item.key)}

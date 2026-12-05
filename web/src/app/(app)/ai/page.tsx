@@ -992,7 +992,7 @@ export default function AiChatPage() {
                   className={cn(
                     "max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm",
                     msg.role === "user"
-                      ? "bg-gradient-to-br from-[#e0a737] to-[#b45309] text-primary-foreground"
+                      ? "bg-gradient-to-br from-primary to-primary-deep text-primary-foreground"
                       : msg.error
                         ? "bg-danger/10 text-danger"
                         : "bg-accent text-accent-foreground",

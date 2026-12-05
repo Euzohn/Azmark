@@ -324,7 +324,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className={cn(
               "group flex items-center gap-3 rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               collapsed ? "justify-center p-1.5" : "px-2 py-2",
-              accountActive ? "bg-accent text-accent-foreground" : "hover:bg-muted/70",
+              accountActive ? "nav-active-surface" : "hover:bg-muted/70",
             )}
           >
             <span
@@ -442,7 +442,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span
                 className={cn(
                   "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
-                  active ? "scale-105 bg-accent text-accent-foreground" : "text-inherit",
+                  active ? "scale-105 bg-primary-soft text-primary" : "text-inherit",
                 )}
               >
                 <Icon className="h-5 w-5" strokeWidth={active ? 2 : 1.75} />
@@ -462,7 +462,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span
             className={cn(
               "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
-              moreActive ? "scale-105 bg-accent text-accent-foreground" : "text-inherit",
+              moreActive ? "scale-105 bg-primary-soft text-primary" : "text-inherit",
             )}
           >
             <MoreHorizontal className="h-5 w-5" strokeWidth={moreActive ? 2 : 1.75} />
@@ -484,9 +484,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setMoreOpen(false)}
               className={cn(
                 "flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors",
-                active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-foreground hover:bg-accent/60",
+                active ? "nav-active-surface" : "text-foreground hover:bg-accent/60",
               )}
             >
               <Icon className="h-4 w-4" strokeWidth={active ? 2.25 : 1.75} />
@@ -524,9 +522,7 @@ function NavLink({
       className={cn(
         "relative flex cursor-pointer items-center rounded-lg py-2 text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]",
         collapsed ? "justify-center" : "gap-3 px-3",
-        active
-          ? "bg-accent text-accent-foreground"
-          : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+        active ? "nav-active-surface" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
       )}
     >
       {active ? (

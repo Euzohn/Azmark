@@ -1,7 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, HardDrive, KeyRound, Trash2 } from "lucide-react";
+import {
+  Check,
+  Download,
+  HardDrive,
+  KeyRound,
+  Monitor,
+  Moon,
+  Sun,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +26,13 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TimezoneSelect } from "@/components/ui/timezone-select";
+import { Segmented, type SegmentedOption } from "@/components/ui/segmented";
+import {
+  PALETTE_OPTIONS,
+  useTheme,
+  type Palette,
+  type Theme,
+} from "@/components/theme-provider";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-store";
 import { formatBytes } from "@/lib/format";
@@ -34,7 +50,132 @@ const PROVIDER_LABELS: Record<string, string> = {
   searxng: "SearXNG",
 };
 
-type SettingsSection = "profile" | "integrations" | "security";
+type SettingsSection = "profile" | "appearance" | "integrations" | "security";
+
+const COLOR_MODE_OPTIONS: SegmentedOption<Theme>[] = [
+  { value: "light", label: "settings.colorModeLight", icon: Sun },
+  { value: "dark", label: "settings.colorModeDark", icon: Moon },
+  { value: "system", label: "settings.colorModeSystem", icon: Monitor },
+];
+
+const PALETTE_KEYS: Record<Palette, { name: string; hint: string }> = {
+  tidal: { name: "settings.palette.tidal", hint: "settings.palette.tidalHint" },
+  harbor: { name: "settings.palette.harbor", hint: "settings.palette.harborHint" },
+  moss: { name: "settings.palette.moss", hint: "settings.palette.mossHint" },
+};
+
+function AppearanceSettings() {
+  const { t } = useI18n();
+  const { theme, setTheme, palette, setPalette } = useTheme();
+
+  return (
+    <Card className="animate-fade-in-up" style={{ animationDelay: "50ms" }}>
+      <CardHeader>
+        <CardTitle>{t("settings.appearance")}</CardTitle>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {t("settings.appearanceHint")}
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-8">
+        <section aria-labelledby="color-mode-heading">
+          <div id="color-mode-heading" className="text-sm font-medium">
+            {t("settings.colorMode")}
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t("settings.colorModeHint")}
+          </p>
+          <Segmented
+            value={theme}
+            onChange={setTheme}
+            options={COLOR_MODE_OPTIONS.map((option) => ({
+              ...option,
+              label: t(option.label as Parameters<typeof t>[0]),
+            }))}
+            size="md"
+            className="mt-3 flex w-full max-w-md [&>button]:min-h-11 [&>button]:flex-1"
+          />
+        </section>
+
+        <section aria-labelledby="color-palette-heading">
+          <div id="color-palette-heading" className="text-sm font-medium">
+            {t("settings.colorPalette")}
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t("settings.colorPaletteHint")}
+          </p>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {PALETTE_OPTIONS.map((option) => {
+              const selected = palette === option.value;
+              const copy = PALETTE_KEYS[option.value];
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setPalette(option.value)}
+                  className={`group relative min-h-44 overflow-hidden rounded-xl border p-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                    selected
+                      ? "border-primary bg-primary-soft shadow-sm"
+                      : "border-border bg-card hover:border-primary/40 hover:bg-muted/40"
+                  }`}
+                >
+                  <span className="relative block h-20 overflow-hidden rounded-lg border border-border/70 bg-card">
+                    <span
+                      aria-hidden
+                      className="absolute left-4 right-4 top-1/2 h-px -translate-y-1/2 opacity-65"
+                      style={{
+                        background: `linear-gradient(90deg, ${option.swatches[0]}, ${option.swatches[1]}, ${option.swatches[2]})`,
+                      }}
+                    />
+                    {option.swatches.map((swatch, index) => (
+                      <span
+                        key={swatch}
+                        aria-hidden
+                        className="absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 border-card shadow-sm transition-transform duration-200 group-hover:scale-110"
+                        style={{
+                          left: `${16 + index * 25}%`,
+                          background: swatch,
+                        }}
+                      />
+                    ))}
+                    <span
+                      aria-hidden
+                      className="absolute bottom-2 left-4 h-1.5 w-24 rounded-full opacity-70"
+                      style={{ background: option.swatches[0] }}
+                    />
+                  </span>
+                  <span className="mt-3 flex items-start justify-between gap-2">
+                    <span>
+                      <span className="block text-sm font-semibold">{t(copy.name as Parameters<typeof t>[0])}</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                        {t(copy.hint as Parameters<typeof t>[0])}
+                      </span>
+                    </span>
+                    {selected ? (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    ) : null}
+                  </span>
+                  {selected ? (
+                    <span className="mt-2 block text-[11px] font-medium text-primary">
+                      {t("settings.paletteActive")}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Check className="h-3.5 w-3.5 text-primary" aria-hidden />
+            {t("settings.savedOnDevice")}
+          </p>
+        </section>
+      </CardContent>
+    </Card>
+  );
+}
 
 /** Storage usage card shown on the profile tab (spec #44 / #57). */
 function StorageUsageCard() {
@@ -85,7 +226,7 @@ function StorageUsageBody({ data }: { data: StorageUsage }) {
       <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={`h-full rounded-full transition-all duration-500 ${
-            full ? "bg-danger" : "bg-gradient-to-r from-primary to-[#96670c]"
+            full ? "bg-danger" : "brand-progress"
           }`}
           style={{ width: `${percent}%` }}
         />
@@ -399,6 +540,8 @@ export function SettingsPanel({
           <StorageUsageCard />
         </>
       ) : null}
+
+      {section === "appearance" ? <AppearanceSettings /> : null}
 
       {section === "integrations" ? (
         <>
