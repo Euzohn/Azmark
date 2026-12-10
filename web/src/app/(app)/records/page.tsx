@@ -25,7 +25,6 @@ import { FlightStatusBadge } from "@/components/status-badge";
 import { PageHeader } from "@/components/page-header";
 import { TripCombobox } from "@/components/trip-combobox";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DateInput } from "@/components/ui/date-input";
 import { Fab } from "@/components/ui/fab";
@@ -129,17 +128,17 @@ function RecordCard({
   return (
     <Link href={`${recordHref(record)}?from=${encodeURIComponent(`/records?${searchParams.toString()}`)}`}
       onClick={() => saveScroll(window.location.pathname + window.location.search)}
-      className="group grid items-center gap-3 border-b border-border bg-card px-4 py-4 last:border-b-0 hover:bg-muted/50 focus-visible:relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] lg:gap-5 lg:px-5">
+      className="group grid items-center gap-3 border-b border-border/75 px-1 py-4 transition-colors last:border-b-0 hover:bg-accent/20 focus-visible:relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] lg:gap-5 lg:px-2 lg:py-5">
         <div className="flex min-w-0 items-center gap-3">
           {record.type === "flight" ? (
             <AirlineLogo code={airlineCode(record)} className="h-10 w-10" />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Icon className="h-5 w-5" />
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <div className="flex min-w-0 items-center gap-2 font-display text-lg font-medium tracking-[-0.02em]">
               {record.origin ? (
                 <span className="min-w-0 truncate">
                   <AirportName value={record.origin} />
@@ -369,12 +368,12 @@ function RecordsContent() {
     <div className="flex flex-col gap-5">
       <PageHeader title={t("records.title")} subtitle={totalLabel} actions={addActions} />
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="border-y border-border/80 py-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              className="pl-10"
+              className="h-11 rounded-full border-border/80 bg-background/55 pl-10"
               placeholder={t("records.searchPlaceholder")}
               aria-label={t("common.search")}
               value={search}
@@ -509,7 +508,7 @@ function RecordsContent() {
       </div>
 
       {(view === "list" ? isError : timelineError) ? (
-        <div role="alert" className="flex items-center justify-between gap-4 rounded-xl border border-danger/30 bg-card p-5">
+        <div role="alert" className="flex items-center justify-between gap-4 rounded-2xl border border-danger/30 bg-card p-5">
           <p className="text-sm text-danger">{t("common.error")}</p>
           <Button variant="outline" onClick={() => { void (view === "list" ? refetch() : refetchTimeline()); }}>{t("common.retry")}</Button>
         </div>
@@ -558,18 +557,19 @@ function ListView({ isLoading, isEmpty, items, tripNames, page, pages, onPage }:
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="border-t border-border/80">
         {Array.from({ length: 4 }, (_, index) => (
-          <Card key={index}>
-            <CardContent className="flex items-center gap-4 p-4">
-              <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-5 w-2/5" />
-                <Skeleton className="h-3 w-3/5" />
-              </div>
-              <Skeleton className="h-6 w-16 rounded-full" />
-            </CardContent>
-          </Card>
+          <div
+            key={index}
+            className="flex items-center gap-4 border-b border-border/75 px-2 py-5"
+          >
+            <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-5 w-2/5" />
+              <Skeleton className="h-3 w-3/5" />
+            </div>
+            <Skeleton className="h-6 w-16 rounded-full" />
+          </div>
         ))}
       </div>
     );
@@ -609,8 +609,8 @@ function ListView({ isLoading, isEmpty, items, tripNames, page, pages, onPage }:
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border border-border">
-        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] gap-5 border-b border-border bg-muted/60 px-5 py-3 text-xs font-medium text-muted-foreground lg:grid">
+      <div className="border-t border-border/80">
+        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] gap-5 border-b border-border/80 px-2 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground lg:grid">
           {(["records.column.route", "records.column.departure", "records.column.service", "records.column.trip", "records.column.status"] as TranslationKey[]).map((key) => <span key={key}>{t(key)}</span>)}
         </div>
         {items.map((record) => (
@@ -689,13 +689,13 @@ function TimelineView({ isLoading, isEmpty, groups, tripNames }: TimelineViewPro
         <section key={key} className="flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <span className="h-2 w-2 rounded-full bg-primary/70" />
-            <h2 className="font-display text-sm font-semibold tracking-tight text-muted-foreground">
+            <h2 className="font-display text-xl font-medium tracking-[-0.025em] text-foreground">
               {dateLabel(key, locale)}
             </h2>
             <span className="text-xs text-muted-foreground/60">· {records.length}</span>
             <div className="h-px flex-1 bg-border" />
           </div>
-          <div className="overflow-hidden rounded-xl border border-border sm:ml-1 sm:border-l sm:pl-0">
+          <div className="border-t border-border/80">
             {records.map((record) => (
               <RecordCard
                 key={record.id}

@@ -423,7 +423,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <nav
-        className="app-bottom-nav fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-card/90 backdrop-blur-md md:hidden"
+        className="app-bottom-nav fixed inset-x-0 bottom-0 z-20 flex border-t border-border/80 bg-card/90 shadow-[0_-18px_48px_-38px_color-mix(in_srgb,var(--foreground)_48%,transparent)] backdrop-blur-xl md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         {MOBILE_MAIN.map((item) => {
@@ -435,19 +435,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 py-2 text-xs transition-colors duration-150",
+                "group relative flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium tracking-wide transition-colors duration-300",
                 active ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <span
+              <Icon
                 className={cn(
-                  "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
-                  active ? "scale-105 bg-primary-soft text-primary" : "text-inherit",
+                  "h-5 w-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  active && "-translate-y-0.5",
                 )}
-              >
-                <Icon className="h-5 w-5" strokeWidth={active ? 2 : 1.75} />
-              </span>
-              {t(item.key)}
+                strokeWidth={active ? 2.1 : 1.7}
+              />
+              <span>{t(item.key)}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "h-1 w-1 rounded-full transition-[background-color,transform] duration-300",
+                  active ? "scale-100 bg-primary" : "scale-0 bg-transparent",
+                )}
+              />
             </Link>
           );
         })}
@@ -455,19 +461,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setMoreOpen(true)}
           className={cn(
-            "flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 py-2 text-xs transition-colors duration-150",
+            "group relative flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium tracking-wide transition-colors duration-300",
             moreActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >
-          <span
+          <MoreHorizontal
             className={cn(
-              "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
-              moreActive ? "scale-105 bg-primary-soft text-primary" : "text-inherit",
+              "h-5 w-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              moreActive && "-translate-y-0.5",
             )}
-          >
-            <MoreHorizontal className="h-5 w-5" strokeWidth={moreActive ? 2 : 1.75} />
-          </span>
-          {t("nav.more")}
+            strokeWidth={moreActive ? 2.1 : 1.7}
+          />
+          <span>{t("nav.more")}</span>
+          <span
+            aria-hidden
+            className={cn(
+              "h-1 w-1 rounded-full transition-[background-color,transform] duration-300",
+              moreActive ? "scale-100 bg-primary" : "scale-0 bg-transparent",
+            )}
+          />
         </button>
       </nav>
 

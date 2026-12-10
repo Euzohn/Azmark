@@ -4,10 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { BrandMark } from "@/components/brand";
+import { AuthShell } from "@/components/auth-shell";
 import { TurnstileWidget, resetTurnstile } from "@/components/turnstile";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError } from "@/lib/api";
@@ -115,88 +114,86 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="bg-glow mx-auto flex min-h-[100dvh] w-full max-w-sm flex-col justify-center p-6">
-      <BrandMark className="animate-fade-in-up" />
-      <Card className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
-        <CardHeader>
-          <CardTitle className="text-lg">
-            {closed ? t("auth.registerClosedTitle") : t("auth.registerTitle")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {config === null ? (
-            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-          ) : closed ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t("auth.registerClosedHint")}
+    <AuthShell
+      title={closed ? t("auth.registerClosedTitle") : t("auth.registerTitle")}
+      subtitle={t("auth.registerHint")}
+    >
+      {config === null ? (
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+      ) : closed ? (
+        <div className="rounded-2xl border border-border/80 bg-card/60 p-5 text-sm leading-6 text-muted-foreground">
+          {t("auth.registerClosedHint")}
+        </div>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-5">
+          <div>
+            <Label className="mb-2 block">{t("auth.username")}</Label>
+            <Input
+              className="h-12 rounded-xl bg-background/55"
+              value={username}
+              autoComplete="username"
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              minLength={3}
+            />
+          </div>
+          <div>
+            <Label className="mb-2 block">{t("auth.password")}</Label>
+            <Input
+              className="h-12 rounded-xl bg-background/55"
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
+            />
+          </div>
+          <div>
+            <Label className="mb-2 block">{t("auth.email")}</Label>
+            <Input
+              className="h-12 rounded-xl bg-background/55"
+              type="email"
+              value={email}
+              autoComplete="email"
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          {turnstileActive && config?.turnstile_site_key ? (
+            <TurnstileWidget siteKey={config.turnstile_site_key} onToken={setTurnstileToken} />
+          ) : null}
+          {config.registration_captcha_enabled && !turnstileActive && challenge ? (
+            <div>
+              <Label className="mb-2 block">
+                {t("auth.captcha", { question: challenge.question })}
+              </Label>
+              <Input
+                className="h-12 rounded-xl bg-background/55"
+                value={captchaAnswer}
+                onChange={(e) => setCaptchaAnswer(e.target.value)}
+                placeholder={t("auth.captchaPlaceholder")}
+                autoComplete="off"
+                inputMode="numeric"
+                required
+              />
+            </div>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
             </p>
-          ) : (
-            <form onSubmit={submit} className="flex flex-col gap-4">
-              <div>
-                <Label className="mb-1.5 block">{t("auth.username")}</Label>
-                <Input
-                  value={username}
-                  autoComplete="username"
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  minLength={3}
-                />
-              </div>
-              <div>
-                <Label className="mb-1.5 block">{t("auth.password")}</Label>
-                <Input
-                  type="password"
-                  value={password}
-                  autoComplete="new-password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={6}
-                />
-              </div>
-              <div>
-                <Label className="mb-1.5 block">{t("auth.email")}</Label>
-                <Input
-                  type="email"
-                  value={email}
-                  autoComplete="email"
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              {turnstileActive && config?.turnstile_site_key ? (
-                <TurnstileWidget
-                  siteKey={config.turnstile_site_key}
-                  onToken={setTurnstileToken}
-                />
-              ) : null}
-              {config.registration_captcha_enabled && !turnstileActive && challenge ? (
-                <div>
-                  <Label className="mb-1.5 block">
-                    {t("auth.captcha", { question: challenge.question })}
-                  </Label>
-                  <Input
-                    value={captchaAnswer}
-                    onChange={(e) => setCaptchaAnswer(e.target.value)}
-                    placeholder={t("auth.captchaPlaceholder")}
-                    autoComplete="off"
-                    inputMode="numeric"
-                    required
-                  />
-                </div>
-              ) : null}
-              {error ? <p className="text-sm text-danger">{error}</p> : null}
-              <Button type="submit" disabled={loading}>
-                {t("auth.register")}
-              </Button>
-            </form>
-          )}
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            {t("auth.hasAccount")}{" "}
-            <Link href="/login" className="text-primary hover:underline">
-              {t("auth.login")}
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+          ) : null}
+          <Button type="submit" size="lg" className="mt-1 w-full" disabled={loading}>
+            {t("auth.register")}
+          </Button>
+        </form>
+      )}
+      <p className="mt-6 border-t border-border/70 pt-5 text-sm text-muted-foreground">
+        {t("auth.hasAccount")}{" "}
+        <Link href="/login" className="font-medium text-primary hover:underline">
+          {t("auth.login")}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

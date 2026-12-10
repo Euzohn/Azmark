@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BrandMark } from "@/components/brand";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -43,46 +42,44 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="bg-glow mx-auto flex min-h-[100dvh] w-full max-w-sm flex-col justify-center p-6">
-      <BrandMark className="animate-fade-in-up" />
-      <Card className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("auth.loginTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} className="flex flex-col gap-4">
-            <div>
-              <Label className="mb-1.5 block">{t("auth.username")}</Label>
-              <Input
-                value={username}
-                autoComplete="username"
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <Label className="mb-1.5 block">{t("auth.password")}</Label>
-              <Input
-                type="password"
-                value={password}
-                autoComplete="current-password"
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            {error ? <p className="text-sm text-danger">{t("auth.loginFailed")}</p> : null}
-            <Button type="submit" disabled={loading}>
-              {t("auth.login")}
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            {t("auth.noAccount")}{" "}
-            <Link href="/register" className="text-primary hover:underline">
-              {t("auth.register")}
-            </Link>
+    <AuthShell title={t("auth.loginTitle")} subtitle={t("auth.loginHint")}>
+      <form onSubmit={submit} className="flex flex-col gap-5">
+        <div>
+          <Label className="mb-2 block">{t("auth.username")}</Label>
+          <Input
+            className="h-12 rounded-xl bg-background/55"
+            value={username}
+            autoComplete="username"
+            onChange={(e) => setUsername(e.target.value)}
+            required
+          />
+        </div>
+        <div>
+          <Label className="mb-2 block">{t("auth.password")}</Label>
+          <Input
+            className="h-12 rounded-xl bg-background/55"
+            type="password"
+            value={password}
+            autoComplete="current-password"
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {t("auth.loginFailed")}
           </p>
-        </CardContent>
-      </Card>
-    </div>
+        ) : null}
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={loading}>
+          {t("auth.login")}
+        </Button>
+      </form>
+      <p className="mt-6 border-t border-border/70 pt-5 text-sm text-muted-foreground">
+        {t("auth.noAccount")}{" "}
+        <Link href="/register" className="font-medium text-primary hover:underline">
+          {t("auth.register")}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

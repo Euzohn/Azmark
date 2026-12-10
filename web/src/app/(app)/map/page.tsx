@@ -517,6 +517,7 @@ export default function MapPage() {
       mapRef.current = map;
       map.on("moveend", pumpPhotoThumbs);
       map.on("load", () => {
+        map.resize();
         if (!cancelled) setReady(true);
       });
     })();
@@ -1273,9 +1274,11 @@ export default function MapPage() {
         <>
           <div className="relative">
             <div className="relative h-[68dvh] min-h-[30rem] overflow-hidden rounded-[1.75rem] border border-border/80 bg-muted shadow-[0_38px_90px_-64px_color-mix(in_srgb,var(--foreground)_45%,transparent)] md:h-[74dvh] xl:h-[78dvh] xl:min-h-[40rem]">
-              <div ref={containerRef} className="absolute inset-0" />
-
-              <div className="map-vignette pointer-events-none absolute inset-0 z-10" />
+              <div
+                ref={containerRef}
+                className="h-full w-full"
+                style={{ width: "100%", height: "100%" }}
+              />
 
               <div className="absolute left-3 top-3 z-10 max-w-[calc(100%-7.5rem)] rounded-[1.35rem] border border-border/80 bg-card/90 p-4 shadow-[0_24px_60px_-44px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:left-5 sm:top-5 sm:max-w-[22rem] sm:p-5">
                 <div className="eyebrow flex items-center gap-2 text-muted-foreground">
