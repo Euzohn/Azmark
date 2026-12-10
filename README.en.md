@@ -55,7 +55,7 @@ See [`AGENTS.md`](./AGENTS.md) for repository conventions, [`CHANGELOG.md`](./CH
 | Trains | Detail, edit, delete, AI / form entry; auto-completed once the end day passes |
 | Other transport | Detail, edit, delete, AI / form entry; auto-completed once the end day passes |
 | Hotels | Stay records (check-in / check-out, room type, encrypted confirmation number, address, price); trip grouping, deduplication, status inference (auto-completed after the check-out day) |
-| Places | Saved places (airport / station / city / restaurant etc.) with coordinates and timezone; linked to trips through activities |
+| Places | Saved places (airport / station / city / restaurant etc.) with coordinates and timezone; the detail page lists linked activities and visits across trips, and can create a linked activity or log a quick visit |
 | Activities | Activity records (type, time, place, price, notes); trip members on the timeline |
 | Expenses | Multi-currency expenses with categories and exchange-rate conversion; linkable to transport / hotel / activity or trip, included in expense statistics |
 | Notes | Free-form notes, optionally linked to a trip |
