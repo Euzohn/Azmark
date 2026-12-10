@@ -89,35 +89,26 @@ function TransportDetail() {
     );
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const detailActions = (
+    <>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "transports.edit" : "transports.detail")}
-        backHref={backHref}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("transports.edit")} backHref={backHref} /> : null}
       {editing ? (
         <>
           {update.isError ? (
@@ -135,7 +126,7 @@ function TransportDetail() {
         </>
       ) : (
         <>
-          <TransportSummary transport={data} />
+          <TransportSummary transport={data} backHref={backHref} actions={detailActions} />
           <AttachmentPanel resourceType="transport" resourceId={id} />
           <LinkedExpenses sourceType="transport" sourceId={id} />
         </>

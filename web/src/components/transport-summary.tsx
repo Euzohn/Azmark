@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowRight, Bus } from "lucide-react";
+import { Bus } from "lucide-react";
 import { useState } from "react";
 
 import { TransportStatusBadge } from "@/components/status-badge";
+import { DetailField, DetailSection, TransportDetailHero } from "@/components/transport-detail";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,17 +32,26 @@ const CREDENTIAL_TYPES: Record<string, TranslationKey> = {
   other: "flights.credentialType.other",
 };
 
-/**
- * Read-only detail for the "other transport" records (spec #17), mirroring
- * FlightSummary so every record type has the same view → edit flow. Ticket
- * number, booking reference and purchase credential stay masked (spec #45).
- */
-export function TransportSummary({ transport }: { transport: OtherTransport }) {
+export function TransportSummary({
+  transport,
+  backHref,
+  actions,
+}: {
+  transport: OtherTransport;
+  backHref: string;
+  actions?: React.ReactNode;
+}) {
   const { t, locale } = useI18n();
   const [showSensitive, setShowSensitive] = useState(false);
-
   const format = (value: string | null, timezone: string | null) =>
-    formatZonedDateTime(value, locale, timezone);
+    formatZonedDateTime(value, locale, timezone, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
   const label = (value: string | null, map: Record<string, TranslationKey>) => {
     if (!value) return null;
     const key = map[value];
@@ -57,67 +67,34 @@ export function TransportSummary({ transport }: { transport: OtherTransport }) {
   ];
 
   return (
-    <>
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 md:px-7">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Bus className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-sm font-semibold">
-                  {transport.service_number ?? "—"}
-                </span>
-                {vehicleType ? <Badge variant="neutral">{vehicleType}</Badge> : null}
-              </div>
-              {transport.carrier ? (
-                <div className="truncate text-xs text-muted-foreground">{transport.carrier}</div>
-              ) : null}
-            </div>
-          </div>
-          <TransportStatusBadge status={transport.status} />
-        </div>
+    <div className="flex flex-col gap-7">
+      <TransportDetailHero
+        backHref={backHref}
+        eyebrow={t("transports.detail")}
+        subtitle={transport.carrier}
+        status={<TransportStatusBadge status={transport.status} />}
+        icon={<Bus className="h-4 w-4" strokeWidth={1.75} />}
+        origin={transport.origin}
+        destination={transport.destination}
+        originMeta={transport.origin}
+        destinationMeta={transport.destination}
+        departureLabel={t("transports.departureTime")}
+        departureValue={format(transport.departure_time, transport.departure_timezone)}
+        arrivalLabel={t("transports.arrivalTime")}
+        arrivalValue={format(transport.arrival_time, transport.arrival_timezone)}
+        stampLabel={t("transports.serviceNumber")}
+        stampValue={transport.service_number}
+        stampMeta={vehicleType ? <Badge variant="neutral">{vehicleType}</Badge> : null}
+        actions={actions}
+      />
 
-        <div className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-start gap-3 px-5 py-7 md:gap-8 md:px-7 md:py-9">
-          <div className="min-w-0">
-            <div className="mb-2 text-xs text-muted-foreground">{t("transports.origin")}</div>
-            <div className="break-words text-2xl font-semibold tracking-tight md:text-4xl">
-              {transport.origin ?? "—"}
-            </div>
-            <div className="mt-5 text-sm font-medium tabular-nums">
-              {format(transport.departure_time, transport.departure_timezone)}
-            </div>
-            <div className="mt-1 break-words text-xs text-muted-foreground">
-              {transport.departure_timezone}
-            </div>
-          </div>
-          <div className="mt-6 flex flex-col items-center gap-3 text-primary md:mt-8">
-            <Bus className="h-5 w-5" />
-            <ArrowRight className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="mb-2 text-xs text-muted-foreground">
-              {t("transports.destination")}
-            </div>
-            <div className="break-words text-2xl font-semibold tracking-tight md:text-4xl">
-              {transport.destination ?? "—"}
-            </div>
-            <div className="mt-5 text-sm font-medium tabular-nums">
-              {format(transport.arrival_time, transport.arrival_timezone)}
-            </div>
-            <div className="mt-1 break-words text-xs text-muted-foreground">
-              {transport.arrival_timezone}
-            </div>
-          </div>
-        </div>
+      <p className="-mt-2 px-1 text-xs text-muted-foreground">
+        {t("transports.detail.localTime")}
+      </p>
 
-        <div className="border-t border-border px-5 py-3 text-xs text-muted-foreground md:px-7">
-          {t("transports.detail.localTime")}
-        </div>
-
-        {transport.actual_departure_time || transport.actual_arrival_time ? (
-          <dl className="grid gap-4 border-t border-border bg-muted/30 px-5 py-4 sm:grid-cols-2 md:px-7">
+      {transport.actual_departure_time || transport.actual_arrival_time ? (
+        <DetailSection title={t("transports.section.schedule")}>
+          <dl className="grid gap-5 sm:grid-cols-2">
             <DetailField
               label={t("transports.actualDepartureTime")}
               value={format(transport.actual_departure_time, transport.departure_timezone)}
@@ -127,25 +104,24 @@ export function TransportSummary({ transport }: { transport: OtherTransport }) {
               value={format(transport.actual_arrival_time, transport.arrival_timezone)}
             />
           </dl>
-        ) : null}
-      </section>
+        </DetailSection>
+      ) : null}
 
       {transport.trip_id ? (
         <TripLinkCard tripId={transport.trip_id} label={t("transports.trip")} />
       ) : null}
 
-      <section className="rounded-xl border border-border bg-card p-5">
-        <h2 className="mb-5 text-sm font-semibold">{t("transports.section.transport")}</h2>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+      <DetailSection title={t("transports.section.transport")}>
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-6">
           {fields.map(([key, value]) => (
             <DetailField key={key} label={t(key)} value={value} />
           ))}
         </dl>
-      </section>
+      </DetailSection>
 
-      <section className="rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-sm font-semibold">{t("transports.section.ticket")}</h2>
+      <DetailSection
+        title={t("transports.section.ticket")}
+        action={
           <Button
             variant="ghost"
             size="sm"
@@ -154,10 +130,9 @@ export function TransportSummary({ transport }: { transport: OtherTransport }) {
           >
             {t(showSensitive ? "common.hide" : "common.show")}
           </Button>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("transports.detail.ticketHint")}
-        </p>
+        }
+      >
+        <p className="text-xs text-muted-foreground">{t("transports.detail.ticketHint")}</p>
         <dl className="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-3">
           <DetailField
             label={t("transports.price")}
@@ -183,25 +158,15 @@ export function TransportSummary({ transport }: { transport: OtherTransport }) {
             />
           ))}
         </dl>
-      </section>
+      </DetailSection>
 
       {transport.notes ? (
-        <section className="rounded-xl border border-border bg-card p-5">
-          <h2 className="mb-3 text-sm font-semibold">{t("transports.notes")}</h2>
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+        <DetailSection title={t("transports.notes")}>
+          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
             {transport.notes}
           </p>
-        </section>
+        </DetailSection>
       ) : null}
-    </>
-  );
-}
-
-function DetailField({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1.5 break-words text-sm font-medium">{value || "—"}</dd>
     </div>
   );
 }

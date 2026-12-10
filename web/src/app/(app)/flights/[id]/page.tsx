@@ -73,20 +73,50 @@ function FlightDetail() {
   if (isError) return <div role="alert" className="flex items-center gap-4"><p className="text-sm text-danger">{t("common.error")}</p><Button variant="outline" onClick={() => void refetch()}>{t("common.retry")}</Button></div>;
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const detailActions = (
+    <>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader title={t(editing ? "flights.edit" : "flights.detail")} backHref={backHref} actions={editing ? undefined : <>
-        <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{t("common.edit")}</Button>
-        <Button variant="ghost" size="icon" aria-label={t("common.actions")} onClick={() => setMoreOpen(true)}><MoreHorizontal className="h-5 w-5" /></Button>
-      </>} />
-      {editing ? <>
-        {update.isError ? <p role="alert" className="text-sm text-danger">{t("common.error")}</p> : null}
-        <FlightForm initial={data} submitting={update.isPending} onDirtyChange={setDirty} onCancel={cancel} onSubmit={(input) => update.mutate(input)} />
-      </> : <>
-        <FlightSummary flight={data} />
-        <AttachmentPanel resourceType="flight" resourceId={id} />
-        <LinkedExpenses sourceType="transport" sourceId={id} />
-      </>}
+      {editing ? (
+        <PageHeader title={t("flights.edit")} backHref={backHref} />
+      ) : null}
+      {editing ? (
+        <>
+          {update.isError ? (
+            <p role="alert" className="text-sm text-danger">
+              {t("common.error")}
+            </p>
+          ) : null}
+          <FlightForm
+            initial={data}
+            submitting={update.isPending}
+            onDirtyChange={setDirty}
+            onCancel={cancel}
+            onSubmit={(input) => update.mutate(input)}
+          />
+        </>
+      ) : (
+        <>
+          <FlightSummary flight={data} backHref={backHref} actions={detailActions} />
+          <AttachmentPanel resourceType="flight" resourceId={id} />
+          <LinkedExpenses sourceType="transport" sourceId={id} />
+        </>
+      )}
       <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title={t("common.actions")} variant="responsive">
         <Button variant="ghost" className="w-full justify-start text-danger" onClick={() => { setMoreOpen(false); setDeleteOpen(true); }}><Trash2 className="h-4 w-4" />{t("common.delete")}</Button>
       </Dialog>
