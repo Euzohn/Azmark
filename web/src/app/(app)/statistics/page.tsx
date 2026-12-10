@@ -2,10 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   BarChart3,
   CalendarRange,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Compass,
   Gift,
@@ -17,7 +17,6 @@ import { AirlineLogo } from "@/components/airline-logo";
 import { AirlineName } from "@/components/airline-name";
 import { AirportName } from "@/components/airport-name";
 import { ColumnChart, DonutChart, type ChartDatum } from "@/components/charts";
-import { PageHeader } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -268,9 +267,12 @@ function BreakdownCard({ section, delay }: { section: StatsSection; delay: numbe
   const visible = expanded ? section.items : section.items.slice(0, VISIBLE_ROWS);
 
   return (
-    <Card className="animate-fade-in-up" style={{ animationDelay: `${delay}ms` }}>
-      <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle>{section.title}</CardTitle>
+    <div
+      className="animate-fade-in-up border-t border-border/80 pt-5"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-display text-2xl font-medium tracking-[-0.035em]">{section.title}</h3>
         {section.items.length > VISIBLE_ROWS ? (
           <Button variant="ghost" size="sm" onClick={() => setExpanded((value) => !value)}>
             {expanded ? t("stats.showLess") : t("stats.showAll", { count: section.items.length })}
@@ -281,8 +283,8 @@ function BreakdownCard({ section, delay }: { section: StatsSection; delay: numbe
             )}
           </Button>
         ) : null}
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div className="mt-4">
         <BarList
           items={visible}
           total={total}
@@ -300,8 +302,8 @@ function BreakdownCard({ section, delay }: { section: StatsSection; delay: numbe
                 : undefined
           }
         />
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -410,20 +412,11 @@ export default function StatisticsPage() {
 
   const totals = data?.totals;
   const journeys = (totals?.flights ?? 0) + (totals?.trains ?? 0) + (totals?.transports ?? 0);
+  const heroYear = activeYear ?? data?.by_year.at(-1)?.label;
+  const firstYear = data?.by_year[0]?.label;
 
-  const summary = [
-    { label: t("dashboard.stats.countries"), value: totals?.countries ?? 0 },
-    { label: t("dashboard.stats.cities"), value: totals?.cities ?? 0 },
-    { label: t("dashboard.stats.journeys"), value: journeys },
-    {
-      label: t("dashboard.stats.distance"),
-      value: `${Math.round(totals?.distance_km ?? 0).toLocaleString(locale)} ${t("stats.km")}`,
-    },
-    { label: t("dashboard.stats.hotels"), value: totals?.hotels ?? 0 },
-    { label: t("dashboard.stats.trips"), value: totals?.trips ?? 0 },
-  ];
-
-  const mix: ChartDatum[] = [    { label: t("stats.group.flight"), value: totals?.flights ?? 0 },
+  const mix: ChartDatum[] = [
+    { label: t("stats.group.flight"), value: totals?.flights ?? 0 },
     { label: t("stats.group.train"), value: totals?.trains ?? 0 },
     { label: t("stats.other"), value: totals?.transports ?? 0 },
   ];
@@ -492,29 +485,13 @@ export default function StatisticsPage() {
   }));
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={t("stats.title")} subtitle={t("stats.subtitle")} />
-
-      <Link
-        href="/wrapped"
-        className="group flex animate-fade-in-up items-center justify-between gap-4 rounded-2xl border border-border bg-card/60 px-5 py-4 transition-colors hover:bg-accent/40"
-      >
-        <div className="flex items-center gap-3">
-          <Gift className="h-5 w-5 text-primary" />
-          <div>
-            <div className="text-sm font-semibold">{t("wrapped.entryTitle")}</div>
-            <div className="text-xs text-muted-foreground">{t("wrapped.entryHint")}</div>
-          </div>
-        </div>
-        <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-      </Link>
-
+    <div className="flex flex-col gap-9">
       {isLoading ? (
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-24 w-full" />
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-[31rem] w-full rounded-[2rem]" />
           <div className="grid gap-4 md:grid-cols-2">
             {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-48 w-full" />
+              <Skeleton key={index} className="h-52 w-full rounded-2xl" />
             ))}
           </div>
         </div>
@@ -552,28 +529,84 @@ export default function StatisticsPage() {
 
       {data && showStats ? (
         <>
-          <Card className="animate-fade-in-up">
-            <CardHeader className="flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Compass className="h-4 w-4 text-primary" />
-                <CardTitle>{t("stats.summary")}</CardTitle>
+          <section className="dashboard-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-hero-foreground">
+            <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-60" />
+            <div className="relative grid min-h-[31rem] lg:grid-cols-[minmax(0,1fr)_21rem]">
+              <div className="flex min-w-0 flex-col p-6 sm:p-8 lg:p-10 xl:p-12">
+                <div className="eyebrow flex items-center gap-2 text-hero-muted">
+                  <Compass className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {t("stats.summary")}
+                </div>
+                <h1 className="mt-5 max-w-3xl font-display text-[clamp(2.8rem,5.6vw,5.4rem)] font-medium leading-[0.95] tracking-[-0.06em]">
+                  {t("stats.title")}
+                </h1>
+                <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
+                  {t("stats.subtitle")}
+                </p>
+
+                <div className="mt-9 flex min-w-0 items-baseline gap-3">
+                  <span className="truncate font-display text-[clamp(3.8rem,8vw,7rem)] font-medium leading-none tracking-[-0.07em] tabular-nums">
+                    {Math.round(totals?.distance_km ?? 0).toLocaleString(locale)}
+                  </span>
+                  <span className="font-display text-xl text-hero-muted">{t("stats.km")}</span>
+                </div>
+                <div className="mt-3 text-xs font-medium tracking-wide text-hero-muted">
+                  {firstYear ? t("stats.sinceFirst", { year: firstYear }) : t("dashboard.stats.distance")}
+                </div>
+
+                <dl className="mt-auto grid grid-cols-2 gap-x-5 gap-y-5 border-t border-hero-border pt-7 sm:grid-cols-4">
+                  {[
+                    { label: t("dashboard.stats.countries"), value: totals?.countries ?? 0 },
+                    { label: t("dashboard.stats.cities"), value: totals?.cities ?? 0 },
+                    { label: t("dashboard.stats.journeys"), value: journeys },
+                    { label: t("dashboard.stats.hotels"), value: totals?.hotels ?? 0 },
+                  ].map((metric) => (
+                    <div key={metric.label}>
+                      <dd className="font-display text-3xl font-medium leading-none tracking-[-0.04em] tabular-nums">
+                        {metric.value}
+                      </dd>
+                      <dt className="mt-2 text-[10px] font-medium tracking-wide text-hero-muted">
+                        {metric.label}
+                      </dt>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <span className="text-xs text-muted-foreground">
-                {t("stats.sinceFirst", { year: data.by_year[0]?.label ?? "—" })}
-              </span>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 xl:grid-cols-6">
-                {summary.map((item) => (
-                  <Stat key={item.label} label={item.label} value={item.value} />
-                ))}
+
+              <div className="relative flex min-h-[19rem] items-center justify-center overflow-hidden border-t border-hero-border p-8 lg:min-h-0 lg:border-l lg:border-t-0">
+                <div aria-hidden className="absolute h-64 w-64 rounded-full border border-white/10" />
+                <div
+                  aria-hidden
+                  className="absolute h-48 w-48 rounded-full border border-dashed border-white/15"
+                />
+                <div className="relative text-center">
+                  <div className="eyebrow flex items-center justify-center gap-2 text-hero-muted">
+                    <Gift className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {t("wrapped.title")}
+                  </div>
+                  <div className="mt-4 font-display text-[5.5rem] font-medium leading-[0.78] tracking-[-0.075em] tabular-nums">
+                    {heroYear ?? "—"}
+                  </div>
+                  <p className="mx-auto mt-5 max-w-[13rem] text-xs leading-5 text-hero-muted">
+                    {t("wrapped.entryHint")}
+                  </p>
+                  {heroYear ? (
+                    <Link
+                      href="/wrapped"
+                      className="group mt-6 inline-flex items-center gap-2 rounded-full border border-hero-border bg-white/[0.06] px-4 py-2.5 text-xs font-semibold transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/[0.1]"
+                    >
+                      {t("wrapped.open", { year: heroYear })}
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    </Link>
+                  ) : null}
+                </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           <section id="stats-expense" className="flex scroll-mt-24 flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <h2 className="font-display text-3xl font-medium tracking-[-0.04em] text-foreground">
                 {t("stats.expenseTitle")}
               </h2>
               <div className="flex flex-wrap items-center gap-3">
@@ -814,7 +847,7 @@ export default function StatisticsPage() {
 
           <section id="stats-activity" className="flex scroll-mt-24 flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <h2 className="font-display text-3xl font-medium tracking-[-0.04em] text-foreground">
                 {t("stats.activity")}
               </h2>
               <span className="text-xs text-muted-foreground">
@@ -923,10 +956,10 @@ export default function StatisticsPage() {
               id={`stats-${group.key}`}
               className="flex scroll-mt-24 flex-col gap-3"
             >
-              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <h2 className="font-display text-3xl font-medium tracking-[-0.04em] text-foreground">
                 {group.title}
               </h2>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-x-8 gap-y-7 md:grid-cols-2">
                 {group.sections.map((section, index) => (
                   <BreakdownCard
                     key={section.key}
