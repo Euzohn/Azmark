@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, photoImageUrl } from "@/lib/api";
 import { clusterByDistance, greatCircle, type LonLat } from "@/lib/geo";
 import { useI18n } from "@/lib/i18n";
-import { hotelYear, mapYears, photoYear, routeYear } from "@/lib/map-years";
+import { hotelYear, mapYears, photoYear, placeYears, routeYear } from "@/lib/map-years";
 import { usePageTitle } from "@/lib/page-title";
 import type { MapRoute, PlaceType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -367,8 +367,14 @@ export default function MapPage() {
     [data, activeYear],
   );
   const places = useMemo(
-    () => (data?.places ?? []).filter((place) => Number.isFinite(place.lat) && Number.isFinite(place.lon)),
-    [data],
+    () =>
+      (data?.places ?? []).filter(
+        (place) =>
+          Number.isFinite(place.lat) &&
+          Number.isFinite(place.lon) &&
+          (activeYear === "all" || placeYears(place).includes(activeYear)),
+      ),
+    [data, activeYear],
   );
   const photos = useMemo(
     () =>

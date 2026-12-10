@@ -1,14 +1,16 @@
 "use client";
 
-import { Download, Image as ImageIcon, Paperclip, Plus, Receipt, StickyNote, Upload } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Download, Image as ImageIcon, Paperclip, Plus, Receipt, Star, StickyNote, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { PhotoImage } from "@/components/photo-image";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import type { Attachment, TripDetail } from "@/lib/types";
 
 const RESOURCE_PATHS: Record<string, string> = {
@@ -65,8 +67,13 @@ function SectionHeader({
 export function TripExtras({ trip }: { trip: TripDetail }) {
   const { t, locale } = useI18n();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [coverBusy, setCoverBusy] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const summary = trip.expense_summary;
   const expenses = trip.expenses ?? [];
@@ -86,6 +93,43 @@ export function TripExtras({ trip }: { trip: TripDetail }) {
       setError(t("attachments.downloadFailed"));
     } finally {
       setDownloading(null);
+    }
+  };
+
+  const refreshTripPhotos = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["trip", trip.id] });
+    await queryClient.invalidateQueries({ queryKey: ["trips"] });
+    await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    await queryClient.invalidateQueries({ queryKey: ["photos"] });
+  };
+
+  const uploadPhotos = async (files: File[]) => {
+    if (files.length === 0) return;
+    setUploading(true);
+    setPhotoError(null);
+    let failed = false;
+    for (const file of files) {
+      try {
+        await api.uploadPhoto(file, { trip_id: trip.id });
+      } catch {
+        failed = true;
+      }
+    }
+    await refreshTripPhotos();
+    if (failed) setPhotoError(t("photos.uploadFailed"));
+    setUploading(false);
+  };
+
+  const setCover = async (photoId: string) => {
+    setCoverBusy(photoId);
+    setPhotoError(null);
+    try {
+      await api.updateTrip(trip.id, { cover_image: `photo:${photoId}` });
+      await refreshTripPhotos();
+    } catch {
+      setPhotoError(t("trips.coverUpdateFailed"));
+    } finally {
+      setCoverBusy(null);
     }
   };
 
@@ -218,34 +262,87 @@ export function TripExtras({ trip }: { trip: TripDetail }) {
               : t("trips.photosHint")
           }
           action={
-            <Link href={`/photos?trip_id=${trip.id}`}>
-              <Button variant="outline" size="sm">
+            <div className="flex items-center gap-2">
+              <input
+                ref={photoInputRef}
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={(event) => {
+                  const files = event.target.files ? Array.from(event.target.files) : [];
+                  event.target.value = "";
+                  void uploadPhotos(files);
+                }}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={() => photoInputRef.current?.click()}
+              >
                 <Upload className="h-4 w-4" />
-                {t("photos.upload")}
+                {uploading ? t("common.loading") : t("photos.upload")}
               </Button>
-            </Link>
+              {photos.length > 0 ? (
+                <Link href={`/photos?trip_id=${trip.id}`}>
+                  <Button variant="ghost" size="sm">
+                    {t("common.viewAll")}
+                  </Button>
+                </Link>
+              ) : null}
+            </div>
           }
         />
+        {photoError ? <p className="px-5 pt-3 text-sm text-danger">{photoError}</p> : null}
         {photos.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted-foreground">{t("trips.photosEmpty")}</p>
         ) : (
-          <div className="grid grid-cols-3 gap-3 p-5 sm:grid-cols-4 lg:grid-cols-6">
-            {photos.slice(0, MAX_VISIBLE_PHOTOS).map((photo) => (
-              <Link
-                key={photo.id}
-                href={`/photos/${photo.id}?from=${returnTo}`}
-                className="focus-visible:outline-none"
-              >
-                <div className="aspect-square overflow-hidden rounded-lg border border-border bg-muted">
-                  <PhotoImage
-                    id={photo.id}
-                    alt={photo.filename}
-                    className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.03]"
-                  />
-                </div>
-              </Link>
-            ))}
-          </div>
+          <>
+            <p className="px-5 pt-3 text-[11px] text-muted-foreground">{t("trips.coverHint")}</p>
+            <div className="grid grid-cols-3 gap-3 p-5 sm:grid-cols-4 lg:grid-cols-6">
+              {photos.slice(0, MAX_VISIBLE_PHOTOS).map((photo) => {
+                const isCover = trip.cover_photo_id === photo.id;
+                return (
+                  <div
+                    key={photo.id}
+                    className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+                  >
+                    <Link
+                      href={`/photos/${photo.id}?from=${returnTo}`}
+                      className="block h-full w-full focus-visible:outline-none"
+                    >
+                      <PhotoImage
+                        id={photo.id}
+                        alt={photo.filename}
+                        className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+                      />
+                    </Link>
+                    <button
+                      type="button"
+                      title={isCover ? t("trips.coverBadge") : t("trips.setCover")}
+                      aria-label={isCover ? t("trips.coverBadge") : t("trips.setCover")}
+                      disabled={coverBusy !== null || isCover}
+                      onClick={() => void setCover(photo.id)}
+                      className={cn(
+                        "absolute right-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border backdrop-blur-md transition-colors",
+                        isCover
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-white/30 bg-black/35 text-white hover:bg-black/55",
+                      )}
+                    >
+                      <Star className="h-3.5 w-3.5" fill={isCover ? "currentColor" : "none"} />
+                    </button>
+                    {isCover ? (
+                      <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-white backdrop-blur-md">
+                        {t("trips.coverBadge")}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
         {photos.length > MAX_VISIBLE_PHOTOS ? (
           <div className="border-t border-border px-5 py-3">

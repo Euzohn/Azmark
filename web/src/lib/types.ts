@@ -689,6 +689,7 @@ export interface Trip {
   start_date: string | null;
   end_date: string | null;
   cover_image: string | null;
+  cover_photo_id: string | null;
   origin: string | null;
   destination: string | null;
   status: string;
@@ -1190,6 +1191,7 @@ export interface MapPlace {
   lat: number;
   lon: number;
   city: string | null;
+  years: number[];
 }
 
 export interface MapHotel {

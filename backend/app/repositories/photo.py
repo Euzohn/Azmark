@@ -71,6 +71,28 @@ class PhotoRepository:
     def list_for_user(self, *, user_id: uuid.UUID) -> list[Photo]:
         return list(self.db.scalars(select(Photo).where(Photo.user_id == user_id)))
 
+    def first_ids_for_trips(
+        self, *, user_id: uuid.UUID, trip_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        """First photo per trip in display order, scoped to the owner."""
+        if not trip_ids:
+            return {}
+        stmt = (
+            select(Photo.trip_id, Photo.id)
+            .where(Photo.user_id == user_id, Photo.trip_id.in_(trip_ids))
+            .order_by(
+                Photo.trip_id,
+                nulls_last(Photo.captured_at.asc()),
+                Photo.created_at.asc(),
+                Photo.id,
+            )
+        )
+        first: dict[uuid.UUID, uuid.UUID] = {}
+        for trip_id, photo_id in self.db.execute(stmt):
+            if trip_id is not None and trip_id not in first:
+                first[trip_id] = photo_id
+        return first
+
     def create(self, photo: Photo, *, commit: bool = True) -> Photo:
         self.db.add(photo)
         self.db.commit() if commit else self.db.flush()

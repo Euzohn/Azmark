@@ -59,6 +59,9 @@ class TripRead(TripBase):
 
     id: uuid.UUID
     user_id: uuid.UUID
+    # Derived for display; explicit covers are stored as ``photo:<uuid>`` in
+    # cover_image, otherwise the first photo filed into the trip is used.
+    cover_photo_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
 

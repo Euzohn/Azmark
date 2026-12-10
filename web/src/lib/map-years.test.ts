@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hotelYear, mapYears, photoYear, routeYear } from "./map-years.ts";
+import { hotelYear, mapYears, photoYear, placeYears, routeYear } from "./map-years.ts";
 
 test("routeYear uses the departure timezone, not UTC", () => {
   // 2026-12-31 18:00 UTC is already 2027-01-01 02:00 in Shanghai.
@@ -27,6 +27,11 @@ test("photoYear follows the browser-local display", () => {
   assert.equal(photoYear({ captured_at: "not-a-date" }), null);
 });
 
+test("placeYears deduplicates and sorts visit years", () => {
+  assert.deepEqual(placeYears({ years: [2024, 2026, 2024, 0] }), [2026, 2024]);
+  assert.deepEqual(placeYears({ years: [] }), []);
+});
+
 test("mapYears collects distinct years across layers, newest first", () => {
   const years = mapYears({
     items: [
@@ -35,11 +40,12 @@ test("mapYears collects distinct years across layers, newest first", () => {
       { departure_time: null, departure_timezone: null },
     ],
     hotels: [{ check_in: "2025-05-01" }],
+    places: [{ years: [2023, 2025] }],
     photos: [{ captured_at: "2024-08-10T12:00:00Z" }, { captured_at: null }],
   });
-  // The Shanghai flight lands in 2027; 2025 appears twice (route + hotel)
-  // and must be deduped. No record falls in 2026.
-  assert.deepEqual(years, [2027, 2025, 2024]);
+  // The Shanghai flight lands in 2027; 2025 appears three times and must be
+  // deduped. The place adds 2023 alongside its 2025 visit.
+  assert.deepEqual(years, [2027, 2025, 2024, 2023]);
   assert.deepEqual(mapYears(undefined), []);
   assert.deepEqual(mapYears({}), []);
 });

@@ -46,7 +46,12 @@ def list_trips(
     items, total = service.list_trips(
         user_id=current_user.id, search=search, page=page, page_size=page_size
     )
-    return TripList(items=items, total=total, page=page, page_size=page_size)
+    cover_ids = service.cover_photo_ids(user_id=current_user.id, trips=items)
+    rendered = [
+        TripRead.model_validate(trip).model_copy(update={"cover_photo_id": cover_ids.get(trip.id)})
+        for trip in items
+    ]
+    return TripList(items=rendered, total=total, page=page, page_size=page_size)
 
 
 @router.post("", response_model=TripRead, status_code=status.HTTP_201_CREATED)
@@ -66,7 +71,13 @@ def create_trip(
         meta={"trip_status": trip.status},
         request=request,
     )
-    return trip
+    return TripRead.model_validate(trip).model_copy(
+        update={
+            "cover_photo_id": service.cover_photo_ids(user_id=current_user.id, trips=[trip]).get(
+                trip.id
+            )
+        }
+    )
 
 
 @router.get("/{trip_id}", response_model=TripDetail)
@@ -87,8 +98,10 @@ def get_trip(
     notes = service.list_notes(user_id=current_user.id, trip_id=trip_id)
     attachments = service.list_attachments(user_id=current_user.id, trip_id=trip_id)
     photos = service.list_photos(user_id=current_user.id, trip_id=trip_id)
+    cover_photo_id = service.cover_photo_ids(user_id=current_user.id, trips=[trip]).get(trip.id)
     return TripDetail.model_validate(trip, from_attributes=True).model_copy(
         update={
+            "cover_photo_id": cover_photo_id,
             "records": records,
             "items": items,
             "expenses": expenses,
@@ -132,7 +145,13 @@ def update_trip(
         meta={"changed_fields": sorted(payload.model_dump(exclude_unset=True).keys())},
         request=request,
     )
-    return trip
+    return TripRead.model_validate(trip).model_copy(
+        update={
+            "cover_photo_id": service.cover_photo_ids(user_id=current_user.id, trips=[trip]).get(
+                trip.id
+            )
+        }
+    )
 
 
 @router.put("/{trip_id}/items/order", status_code=status.HTTP_204_NO_CONTENT)

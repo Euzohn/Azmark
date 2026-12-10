@@ -140,6 +140,9 @@ class MapPlace(BaseModel):
     lat: float
     lon: float
     city: str | None = None
+    # Years in which an activity/visit at this place occurred. Empty means the
+    # place is saved but has not been visited yet; it only appears in "all years".
+    years: list[int] = []
 
 
 class MapPhoto(BaseModel):

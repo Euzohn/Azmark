@@ -534,6 +534,20 @@ def test_map_routes_include_places(client):
     assert place["name"] == "Gardens by the Bay"
     assert place["type"] == "attraction"
     assert place["lat"] == 1.2816
+    assert place["years"] == []
+
+    visit = client.post(
+        "/api/v1/activities",
+        json={
+            "name": "Gardens visit",
+            "place_id": created.json()["id"],
+            "start_at": "2026-05-01T10:00:00+08:00",
+        },
+        headers=headers,
+    )
+    assert visit.status_code == 201, visit.text
+    body = client.get("/api/v1/map/routes", headers=headers).json()
+    assert body["places"][0]["years"] == [2026]
 
 
 def test_map_routes_user_isolation(client):

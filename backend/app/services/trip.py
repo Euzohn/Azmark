@@ -154,6 +154,29 @@ class TripService:
             raise TripNotFoundError
         return trip
 
+    def cover_photo_ids(
+        self, *, user_id: uuid.UUID, trips: list[Trip]
+    ) -> dict[uuid.UUID, uuid.UUID]:
+        """Resolve explicit ``photo:<id>`` covers, then fall back to first trip photo."""
+        first = self.photos.first_ids_for_trips(
+            user_id=user_id, trip_ids=[trip.id for trip in trips]
+        )
+        resolved: dict[uuid.UUID, uuid.UUID] = {}
+        for trip in trips:
+            explicit = trip.cover_image or ""
+            if explicit.startswith("photo:"):
+                try:
+                    photo_id = uuid.UUID(explicit[6:])
+                    photo = self.photos.get(user_id=user_id, photo_id=photo_id)
+                    if photo is not None and photo.trip_id == trip.id:
+                        resolved[trip.id] = photo_id
+                        continue
+                except ValueError:
+                    pass
+            if trip.id in first:
+                resolved[trip.id] = first[trip.id]
+        return resolved
+
     def list_records(self, *, user_id: uuid.UUID, trip_id: uuid.UUID) -> list[TransportRecord]:
         return self.trips.list_records(user_id=user_id, trip_id=trip_id)
 

@@ -1004,6 +1004,30 @@ class DashboardService:
                 .order_by(Hotel.check_in)
             )
         ]
+        place_years: dict[uuid.UUID, set[int]] = {}
+        visit_rows = self.db.execute(
+            select(
+                Activity.place_id,
+                Activity.start_at,
+                Activity.timezone,
+                Trip.start_date,
+            )
+            .outerjoin(Trip, Trip.id == Activity.trip_id)
+            .where(Activity.user_id == user_id, Activity.place_id.isnot(None))
+        )
+        for place_id, start_at, timezone, trip_start in visit_rows:
+            if place_id is None:
+                continue
+            year = (
+                in_timezone(start_at, timezone).year
+                if start_at is not None
+                else trip_start.year
+                if trip_start is not None
+                else None
+            )
+            if year is not None:
+                place_years.setdefault(place_id, set()).add(year)
+
         places = [
             MapPlace(
                 id=place.id,
@@ -1012,6 +1036,7 @@ class DashboardService:
                 lat=place.lat,
                 lon=place.lon,
                 city=place.city,
+                years=sorted(place_years.get(place.id, set()), reverse=True),
             )
             for place in self.db.scalars(
                 select(Place)

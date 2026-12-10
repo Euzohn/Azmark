@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { PhotoImage } from "@/components/photo-image";
 import { TripStatusBadge } from "@/components/status-badge";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -85,10 +86,25 @@ function TripCard({
         )}
       />
 
+      {!featured && trip.cover_photo_id ? (
+        <div className="relative h-36 overflow-hidden border-b border-border/70 bg-muted">
+          <PhotoImage
+            id={trip.cover_photo_id}
+            alt={trip.name}
+            className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.025]"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
+        </div>
+      ) : null}
+
       <div
         className={cn(
-          "relative grid min-h-[23rem]",
-          featured && "lg:min-h-[30rem] lg:grid-cols-[minmax(0,1fr)_20rem]",
+          "relative grid",
+          featured
+            ? "min-h-[30rem] lg:grid-cols-[minmax(0,1fr)_20rem]"
+            : trip.cover_photo_id
+              ? "min-h-[18rem]"
+              : "min-h-[23rem]",
         )}
       >
         <div className={cn("flex min-w-0 flex-col p-6 sm:p-8", featured && "lg:p-10")}>
@@ -206,28 +222,43 @@ function TripCard({
 
         {featured ? (
           <div className="relative hidden items-center justify-center overflow-hidden border-l border-hero-border lg:flex">
-            <div aria-hidden className="absolute h-64 w-64 rounded-full border border-white/10" />
-            <div
-              aria-hidden
-              className="absolute h-48 w-48 rounded-full border border-dashed border-white/15"
-            />
-            <div className="relative text-center">
-              <div className="eyebrow text-hero-muted">{coverDate?.monthLong}</div>
+            {trip.cover_photo_id ? (
+              <>
+                <PhotoImage
+                  id={trip.cover_photo_id}
+                  alt={trip.name}
+                  className="absolute inset-0 h-full w-full object-cover opacity-75"
+                />
+                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,15,13,0.18),rgba(10,15,13,0.68))]" />
+              </>
+            ) : (
+              <>
+                <div aria-hidden className="absolute h-64 w-64 rounded-full border border-white/10" />
+                <div
+                  aria-hidden
+                  className="absolute h-48 w-48 rounded-full border border-dashed border-white/15"
+                />
+              </>
+            )}
+            <div className="relative text-center drop-shadow-[0_2px_16px_rgba(0,0,0,0.38)]">
+              <div className="eyebrow text-hero-foreground/80">{coverDate?.monthLong}</div>
               <div className="mt-3 font-display text-[8rem] font-medium leading-[0.72] tracking-[-0.075em] tabular-nums">
                 {coverDate?.day ?? "—"}
               </div>
-              <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-muted">
+              <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-foreground/80">
                 {coverDate?.year}
               </div>
             </div>
           </div>
         ) : (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute right-5 top-20 font-display text-[7rem] font-medium leading-none tracking-[-0.08em] text-foreground/[0.035]"
-          >
-            {coverDate?.year}
-          </div>
+          !trip.cover_photo_id ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute right-5 top-20 font-display text-[7rem] font-medium leading-none tracking-[-0.08em] text-foreground/[0.035]"
+            >
+              {coverDate?.year}
+            </div>
+          ) : null
         )}
       </div>
     </article>

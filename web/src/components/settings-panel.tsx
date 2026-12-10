@@ -72,14 +72,14 @@ function AppearanceSettings() {
   const { theme, setTheme, palette, setPalette } = useTheme();
 
   return (
-    <Card className="animate-fade-in-up" style={{ animationDelay: "50ms" }}>
+    <Card className="animate-fade-in-up rounded-[1.75rem]" style={{ animationDelay: "50ms" }}>
       <CardHeader>
-        <CardTitle>{t("settings.appearance")}</CardTitle>
-        <p className="text-sm leading-relaxed text-muted-foreground">
+        <CardTitle className="text-2xl">{t("settings.appearance")}</CardTitle>
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
           {t("settings.appearanceHint")}
         </p>
       </CardHeader>
-      <CardContent className="flex flex-col gap-8">
+      <CardContent className="flex flex-col gap-9">
         <section aria-labelledby="color-mode-heading">
           <div id="color-mode-heading" className="text-sm font-medium">
             {t("settings.colorMode")}
@@ -99,8 +99,8 @@ function AppearanceSettings() {
           />
         </section>
 
-        <section aria-labelledby="color-palette-heading">
-          <div id="color-palette-heading" className="text-sm font-medium">
+        <section className="border-t border-border/75 pt-8" aria-labelledby="color-palette-heading">
+          <div id="color-palette-heading" className="font-display text-xl font-medium tracking-[-0.025em]">
             {t("settings.colorPalette")}
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -487,10 +487,10 @@ export function SettingsPanel({
       )}
 
       {section === "profile" ? (
-        <>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.7fr)] xl:items-start">
           <Card className="animate-fade-in-up" style={{ animationDelay: "50ms" }}>
             <CardHeader>
-              <CardTitle>{t("settings.profile")}</CardTitle>
+              <CardTitle className="text-2xl">{t("settings.profile")}</CardTitle>
             </CardHeader>
             <CardContent>
               <form
@@ -541,7 +541,7 @@ export function SettingsPanel({
           </Card>
 
           <StorageUsageCard />
-        </>
+        </div>
       ) : null}
 
       {section === "appearance" ? <AppearanceSettings /> : null}

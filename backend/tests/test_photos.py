@@ -451,7 +451,21 @@ def test_trip_detail_and_map_include_photos(client):
 
     detail = client.get(f"/api/v1/trips/{trip['id']}", headers=headers).json()
     assert [item["id"] for item in detail["photos"]] == [photo["id"]]
+    assert detail["cover_photo_id"] == photo["id"]
     assert "storage_key" not in detail["photos"][0]
+
+    listed = client.get("/api/v1/trips", headers=headers).json()
+    assert listed["items"][0]["cover_photo_id"] == photo["id"]
+
+    second = _upload(client, headers, _jpeg(), name="cover.jpg", trip_id=trip["id"]).json()
+    patched = client.patch(
+        f"/api/v1/trips/{trip['id']}",
+        json={"cover_image": f"photo:{second['id']}"},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+    detail = client.get(f"/api/v1/trips/{trip['id']}", headers=headers).json()
+    assert detail["cover_photo_id"] == second["id"]
 
     routes = client.get("/api/v1/map/routes", headers=headers).json()
     assert [item["id"] for item in routes["photos"]] == [photo["id"]]

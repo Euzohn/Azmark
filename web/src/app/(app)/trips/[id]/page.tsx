@@ -25,6 +25,7 @@ import { useParams, useRouter } from "next/navigation";
 
 import { AirlineLogo } from "@/components/airline-logo";
 import { AirlineName } from "@/components/airline-name";
+import { PhotoImage } from "@/components/photo-image";
 import { AirportName } from "@/components/airport-name";
 import { FlightStatusBadge, TripStatusBadge } from "@/components/status-badge";
 import { TripExtras } from "@/components/trip-extras";
@@ -275,14 +276,27 @@ export default function TripDetailPage() {
           </div>
 
           <div className="relative flex min-h-[17rem] items-center justify-center overflow-hidden border-t border-hero-border p-8 lg:min-h-0 lg:border-l lg:border-t-0">
-            <div aria-hidden className="absolute h-64 w-64 rounded-full border border-white/10" />
-            <div aria-hidden className="absolute h-48 w-48 rounded-full border border-dashed border-white/15" />
-            <div className="relative text-center">
-              <div className="eyebrow text-hero-muted">{coverDate?.month}</div>
+            {data.cover_photo_id ? (
+              <>
+                <PhotoImage
+                  id={data.cover_photo_id}
+                  alt={data.name}
+                  className="absolute inset-0 h-full w-full object-cover opacity-75"
+                />
+                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,15,13,0.18),rgba(10,15,13,0.68))]" />
+              </>
+            ) : (
+              <>
+                <div aria-hidden className="absolute h-64 w-64 rounded-full border border-white/10" />
+                <div aria-hidden className="absolute h-48 w-48 rounded-full border border-dashed border-white/15" />
+              </>
+            )}
+            <div className="relative text-center drop-shadow-[0_2px_16px_rgba(0,0,0,0.38)]">
+              <div className="eyebrow text-hero-foreground/80">{coverDate?.month}</div>
               <div className="mt-3 font-display text-[7.5rem] font-medium leading-[0.72] tracking-[-0.075em] tabular-nums">
                 {coverDate?.day ?? "—"}
               </div>
-              <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-muted">
+              <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-foreground/80">
                 {coverDate?.year}
               </div>
             </div>
