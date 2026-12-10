@@ -3,7 +3,15 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarRange, Layers, MapIcon } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarRange,
+  ChevronDown,
+  ChevronUp,
+  Layers,
+  MapIcon,
+  Route as RouteIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -318,6 +326,9 @@ export default function MapPage() {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [layer, setLayer] = useState<LayerFilter>("all");
+  const [mapInfoOpen, setMapInfoOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [routesOpen, setRoutesOpen] = useState(false);
   const [year, setYear] = useState<number | "all">("all");
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -1279,61 +1290,99 @@ export default function MapPage() {
       {showMap && !isError ? (
         <>
           <div className="relative">
-            <div className="relative h-[68dvh] min-h-[30rem] overflow-hidden rounded-[1.75rem] border border-border/80 bg-muted shadow-[0_38px_90px_-64px_color-mix(in_srgb,var(--foreground)_45%,transparent)] md:h-[74dvh] xl:h-[78dvh] xl:min-h-[40rem]">
+            <div className="relative h-[calc(100dvh-9.5rem)] min-h-[28rem] overflow-hidden rounded-[1.75rem] border border-border/80 bg-muted shadow-[0_38px_90px_-64px_color-mix(in_srgb,var(--foreground)_45%,transparent)] md:h-[calc(100dvh-5.5rem)] md:min-h-[34rem] xl:h-[calc(100dvh-5.5rem)]">
               <div
                 ref={containerRef}
                 className="h-full w-full"
                 style={{ width: "100%", height: "100%" }}
               />
 
-              <div className="absolute left-3 top-3 z-10 max-w-[calc(100%-7.5rem)] rounded-[1.35rem] border border-border/80 bg-card/90 p-4 shadow-[0_24px_60px_-44px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:left-5 sm:top-5 sm:max-w-[22rem] sm:p-5">
-                <div className="eyebrow flex items-center gap-2 text-muted-foreground">
-                  <MapIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {t("app.tagline")}
-                </div>
-                <h1 className="mt-2 font-display text-4xl font-medium leading-none tracking-[-0.055em] text-foreground sm:text-5xl">
-                  {t("map.title")}
-                </h1>
-                <p className="mt-2 hidden line-clamp-2 text-xs leading-5 text-muted-foreground sm:block">
-                  {subtitle}
-                </p>
+              <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-7.5rem)] sm:left-5 sm:top-5 sm:max-w-[23rem]">
+                {mapInfoOpen ? (
+                  <div className="rounded-[1.35rem] border border-border/80 bg-card/92 p-4 shadow-[0_24px_60px_-44px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="eyebrow flex items-center gap-2 text-muted-foreground">
+                          <MapIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          {t("app.tagline")}
+                        </div>
+                        <h1 className="mt-2 font-display text-4xl font-medium leading-none tracking-[-0.055em] text-foreground sm:text-5xl">
+                          {t("map.title")}
+                        </h1>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={t("common.close")}
+                        onClick={() => setMapInfoOpen(false)}
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                      {subtitle}
+                    </p>
 
-                {routes.length > 0 ? (
-                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/75 pt-4">
-                    <div>
-                      <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                    {routes.length > 0 ? (
+                      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/75 pt-4">
+                        <div>
+                          <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                            {routes.length}
+                          </dd>
+                          <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                            {t("map.stats.routes")}
+                          </dt>
+                        </div>
+                        <div>
+                          <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                            {summary.stops}
+                          </dd>
+                          <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                            {t("map.stats.stops")}
+                          </dt>
+                        </div>
+                        <div>
+                          <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                            {summary.countries}
+                          </dd>
+                          <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                            {t("map.stats.countries")}
+                          </dt>
+                        </div>
+                        <div>
+                          <dd className="truncate font-display text-xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                            {t("map.km", { value: numberFormat.format(summary.distance) })}
+                          </dd>
+                          <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                            {t("map.stats.distance")}
+                          </dt>
+                        </div>
+                      </dl>
+                    ) : null}
+
+                    <p className="mt-4 border-t border-border/75 pt-3 text-[10px] leading-5 text-muted-foreground">
+                      {t("map.coverageHint")} {t("map.greatCircleNote")}
+                      {hasGround ? ` ${t("map.groundNote")}` : ""}
+                      {routes.length > 0 ? ` ${t("map.zoomHint")}` : ""}
+                      {photos.length > 0 ? ` ${t("map.photosNote")}` : ""}
+                    </p>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMapInfoOpen(true)}
+                    className="flex cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-card/90 px-3.5 py-2.5 text-xs font-medium text-foreground shadow-[0_18px_44px_-34px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl transition-colors hover:bg-card"
+                  >
+                    <MapIcon className="h-4 w-4 text-primary" strokeWidth={1.75} />
+                    <span>{t("map.title")}</span>
+                    {routes.length > 0 ? (
+                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] tabular-nums text-primary">
                         {routes.length}
-                      </dd>
-                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
-                        {t("map.stats.routes")}
-                      </dt>
-                    </div>
-                    <div>
-                      <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
-                        {summary.stops}
-                      </dd>
-                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
-                        {t("map.stats.stops")}
-                      </dt>
-                    </div>
-                    <div>
-                      <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
-                        {summary.countries}
-                      </dd>
-                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
-                        {t("map.stats.countries")}
-                      </dt>
-                    </div>
-                    <div>
-                      <dd className="truncate font-display text-xl font-medium leading-none tracking-[-0.035em] tabular-nums">
-                        {t("map.km", { value: numberFormat.format(summary.distance) })}
-                      </dd>
-                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
-                        {t("map.stats.distance")}
-                      </dt>
-                    </div>
-                  </dl>
-                ) : null}
+                      </span>
+                    ) : null}
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  </button>
+                )}
               </div>
 
               {years.length > 1 ? (
@@ -1357,58 +1406,86 @@ export default function MapPage() {
                 </div>
               ) : null}
 
-              <div className="absolute bottom-4 left-1/2 z-20 w-[calc(100%-1.5rem)] -translate-x-1/2 sm:bottom-5 sm:w-auto">
-                <div className="overflow-x-auto rounded-full border border-border/80 bg-card/90 p-1.5 shadow-[0_22px_54px_-38px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl">
-                  <div className="flex min-w-max items-center gap-1" role="group" aria-label={t("map.layers")}>
-                    <span className="flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-                      <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      <span className="hidden sm:inline">{t("map.layers")}</span>
-                    </span>
-                    {LAYER_FILTERS.map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        onClick={() => setLayer(item.value)}
-                        aria-pressed={layer === item.value}
-                        className={cn(
-                          "flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                          layer === item.value
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                        )}
-                      >
-                        {"dot" in item ? (
-                          <span
-                            aria-hidden
-                            className={cn(
-                              "h-2 w-2 shrink-0 rounded-full",
-                              layer === item.value && "ring-2 ring-card/60",
-                            )}
-                            style={{ backgroundColor: item.dot }}
-                          />
-                        ) : null}
-                        {t(item.key)}
-                      </button>
-                    ))}
+              <div className="absolute bottom-4 left-3 z-20 sm:bottom-5 sm:left-5">
+                {layersOpen ? (
+                  <div className="mb-2 rounded-[1.25rem] border border-border/80 bg-card/92 p-2 shadow-[0_22px_54px_-38px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl">
+                    <div className="flex max-w-[calc(100vw-3rem)] flex-wrap gap-1.5" role="group" aria-label={t("map.layers")}>
+                      {LAYER_FILTERS.map((item) => (
+                        <button
+                          key={item.value}
+                          type="button"
+                          onClick={() => {
+                            setLayer(item.value);
+                            setLayersOpen(false);
+                          }}
+                          aria-pressed={layer === item.value}
+                          className={cn(
+                            "flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[color,background-color] duration-300",
+                            layer === item.value
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                          )}
+                        >
+                          {"dot" in item ? (
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "h-2 w-2 shrink-0 rounded-full",
+                                layer === item.value && "ring-2 ring-card/60",
+                              )}
+                              style={{ backgroundColor: item.dot }}
+                            />
+                          ) : null}
+                          {t(item.key)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setLayersOpen((open) => !open)}
+                  className="flex cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-card/90 px-3.5 py-2.5 text-xs font-medium text-foreground shadow-[0_18px_44px_-34px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl transition-colors hover:bg-card"
+                >
+                  <Layers className="h-4 w-4 text-primary" strokeWidth={1.75} />
+                  {t("map.layers")}
+                  {layersOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  ) : (
+                    <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                </button>
               </div>
+
+              {longestRoutes.length > 0 ? (
+                <div className="absolute bottom-4 right-3 z-20 hidden flex-col items-end gap-2 xl:flex sm:bottom-5 sm:right-5">
+                  {routesOpen ? (
+                    <LongestRoutesPanel
+                      routes={longestRoutes}
+                      className="max-h-[calc(100dvh-15rem)] w-[22rem] overflow-y-auto"
+                    />
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setRoutesOpen((open) => !open)}
+                    className="flex cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-card/90 px-3.5 py-2.5 text-xs font-medium text-foreground shadow-[0_18px_44px_-34px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl transition-colors hover:bg-card"
+                  >
+                    <RouteIcon className="h-4 w-4 text-primary" strokeWidth={1.75} />
+                    {t("map.longest")}
+                    {routesOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                    ) : (
+                      <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
+                    )}
+                  </button>
+                </div>
+              ) : null}
             </div>
 
             {longestRoutes.length > 0 ? (
-              <LongestRoutesPanel
-                routes={longestRoutes}
-                className="relative z-20 mt-4 xl:absolute xl:right-5 xl:top-[11rem] xl:mt-0 xl:max-h-[calc(100%-13rem)] xl:w-[22rem] xl:overflow-y-auto"
-              />
+              <LongestRoutesPanel routes={longestRoutes} className="mt-4 xl:hidden" />
             ) : null}
           </div>
-
-          <p className="break-words px-1 text-xs leading-5 text-muted-foreground">
-            {t("map.coverageHint")} {t("map.greatCircleNote")}
-            {hasGround ? ` ${t("map.groundNote")}` : ""}
-            {routes.length > 0 ? ` ${t("map.zoomHint")}` : ""}
-            {photos.length > 0 ? ` ${t("map.photosNote")}` : ""}
-          </p>
           <BottomSheet
             open={selectedRoute !== undefined}
             onClose={() => setSelectedRouteId(null)}

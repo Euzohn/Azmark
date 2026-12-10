@@ -214,6 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const mobileMoreItems = MOBILE_MORE.filter((item) => !item.adminOnly || isAdmin);
   const moreActive = MOBILE_MORE.some((item) => isNavActive(item.href, pathname));
   const accountActive = isNavActive("/account", pathname);
+  const isMapRoute = pathname.startsWith("/map");
   const pendingBadgeLabel =
     pendingCount > 0 ? t("nav.pendingCount", { count: pendingCount }) : undefined;
 
@@ -415,8 +416,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 outline-none md:px-8 md:pb-12 md:pt-9 lg:px-10">
-        <div className={cn("mx-auto w-full", pathname.startsWith("/map") ? "max-w-none" : "max-w-[1440px]")}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={cn(
+          "min-w-0 flex-1 px-4 pt-6 outline-none md:px-8 md:pt-9 lg:px-10",
+          isMapRoute
+            ? "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-3"
+            : "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12",
+        )}
+      >
+        <div className={cn("mx-auto w-full", isMapRoute ? "max-w-none" : "max-w-[1440px]")}>
           <PasswordReminder />
           {children}
         </div>
