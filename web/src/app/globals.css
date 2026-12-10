@@ -11,16 +11,16 @@
 :root {
   color-scheme: light;
 
-  --background: #f7f8f5;
-  --foreground: #1f2421;
+  --background: #f7f8fa;
+  --foreground: #171a1c;
 
-  --card: #fdfefb;
-  --card-foreground: #1f2421;
+  --card: #ffffff;
+  --card-foreground: #171a1c;
 
-  --muted: #f1f2ee;
-  --muted-foreground: #6b726d;
+  --muted: #f2f3f5;
+  --muted-foreground: #66707a;
 
-  --border: #e5e6e0;
+  --border: #e5e8eb;
 
   --primary: #245b64;
   --primary-foreground: #ffffff;
@@ -42,9 +42,9 @@
   --ring: #245b64;
 
   /* Deep editorial surface used by the dashboard cover and branded interludes. */
-  --hero: #181e1c;
-  --hero-foreground: #f3f0e9;
-  --hero-muted: #b6bcb8;
+  --hero: #171a1d;
+  --hero-foreground: #f5f6f7;
+  --hero-muted: #b7bdc3;
   --hero-border: color-mix(in srgb, var(--hero-foreground) 14%, transparent);
 
   /* Transport-mode hues, shared with the map layers (flights / rail / other). */
@@ -121,16 +121,16 @@
 .dark {
   color-scheme: dark;
 
-  --background: #111413;
-  --foreground: #edf0ed;
+  --background: #0f1113;
+  --foreground: #eef0f2;
 
-  --card: #191d1b;
-  --card-foreground: #edf0ed;
+  --card: #17191c;
+  --card-foreground: #eef0f2;
 
-  --muted: #232826;
-  --muted-foreground: #a8afab;
+  --muted: #202326;
+  --muted-foreground: #a3a8ae;
 
-  --border: #343a36;
+  --border: #2c3034;
 
   --danger: #e0836f;
   --danger-foreground: #2a1410;
@@ -141,9 +141,9 @@
   --warning: #d9ad62;
   --warning-foreground: #2a1f0c;
 
-  --hero: #181d1b;
-  --hero-foreground: #f2efe9;
-  --hero-muted: #b4bbb7;
+  --hero: #171a1d;
+  --hero-foreground: #f5f6f7;
+  --hero-muted: #b7bdc3;
   --hero-border: color-mix(in srgb, var(--hero-foreground) 14%, transparent);
 
   --mode-other: #7aa2f7;
@@ -342,66 +342,29 @@ p {
 }
 
 .surface-card {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 55%, transparent);
+  box-shadow: none;
 }
 
 .dark .surface-card {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 4%, transparent);
+  box-shadow: none;
 }
 
-/* Regular record details use a light paper cover; only overview/trip/statistics
- * keep the deep editorial cover so the app retains contrast without every page
- * feeling like a heavy dark slab. */
+/* Clean paper-like record headers without texture, tinted gradients or shadows. */
 .detail-hero {
   position: relative;
-  isolation: isolate;
-  border: 1px solid color-mix(in srgb, var(--primary) 12%, var(--border));
-  background:
-    radial-gradient(
-      36rem 24rem at 88% -18%,
-      color-mix(in srgb, var(--primary) 9%, transparent),
-      transparent 64%
-    ),
-    color-mix(in srgb, var(--card) 92%, var(--background));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 78%, transparent);
+  border: 1px solid var(--border);
+  background: var(--card);
 }
 
 .dashboard-hero {
   position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(
-      40rem 28rem at 88% -12%,
-      color-mix(in srgb, var(--primary) 24%, transparent),
-      transparent 64%
-    ),
-    linear-gradient(
-      132deg,
-      var(--hero) 0%,
-      color-mix(in srgb, var(--hero) 92%, var(--foreground)) 100%
-    );
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
-    0 42px 100px -66px color-mix(in srgb, var(--primary-deep) 70%, transparent);
+  background: var(--hero);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
 }
 
-.dashboard-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.08;
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
+.dashboard-hero::after,
 .dashboard-atlas-grid {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--hero-foreground) 8%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--hero-foreground) 8%, transparent) 1px, transparent 1px);
-  background-size: 42px 42px;
-  mask-image: radial-gradient(ellipse at center, black 16%, transparent 76%);
+  display: none;
 }
 
 /* Solid fallbacks for translucent app chrome when transparency is reduced. */
