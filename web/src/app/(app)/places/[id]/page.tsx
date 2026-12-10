@@ -1,9 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MapPin, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Backpack, CalendarDays, MapPin, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { PlaceForm } from "@/components/place-form";
@@ -16,7 +17,7 @@ import { DateTimeLocalInput } from "@/components/ui/date-input";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { fromZonedInput } from "@/lib/datetime";
+import { formatZonedDateTime, fromZonedInput } from "@/lib/datetime";
 import { notifySaved } from "@/lib/status-toast";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import type { Place, PlaceInput } from "@/lib/types";
@@ -194,6 +195,8 @@ function PlaceDetail() {
         <>
           <PlaceSummary place={data} />
 
+          <PlaceActivityHistory placeId={data.id} selectedTripId={tripId} />
+
           <Card>
             <CardContent className="flex flex-col gap-3 p-5">
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -344,6 +347,130 @@ function PlaceSummary({ place }: { place: Place }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+/**
+ * Cross-trip history for a place. Activities (including visit records created
+ * by "add to trip") are the only links between a place and a trip, so listing
+ * them here is what prevents accidentally adding the same place twice.
+ */
+function PlaceActivityHistory({
+  placeId,
+  selectedTripId,
+}: {
+  placeId: string;
+  selectedTripId: string;
+}) {
+  const { t, locale } = useI18n();
+  const { data } = useQuery({
+    queryKey: ["activities", { place_id: placeId, sort: "newest", page_size: 100 }],
+    queryFn: () =>
+      api.listActivities({ place_id: placeId, sort: "newest", page_size: 100 }),
+  });
+
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const tripIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          items
+            .map((activity) => activity.trip_id)
+            .filter((id): id is string => typeof id === "string"),
+        ),
+      ),
+    [items],
+  );
+  const tripQueries = useQueries({
+    queries: tripIds.map((tripId) => ({
+      queryKey: ["trip", tripId],
+      queryFn: () => api.getTrip(tripId),
+      staleTime: 60_000,
+    })),
+  });
+  const tripNames = useMemo(() => {
+    const names = new Map<string, string>();
+    tripQueries.forEach((query, index) => {
+      if (query.data) names.set(tripIds[index], query.data.name);
+    });
+    return names;
+  }, [tripQueries, tripIds]);
+
+  const formatVisit = (value: string | null, timezone: string | null) =>
+    formatZonedDateTime(value, locale, timezone, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {t("places.relatedActivities")}
+          </h2>
+          {data ? (
+            <span className="text-xs text-muted-foreground">
+              {t("places.relatedActivitiesCount", { count: data.total })}
+            </span>
+          ) : null}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("places.relatedActivitiesHint")}</p>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("places.noRelatedActivities")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border">
+            {items.map((activity) => {
+              const inSelectedTrip =
+                Boolean(selectedTripId) && activity.trip_id === selectedTripId;
+              return (
+                <li
+                  key={activity.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
+                >
+                  <Link
+                    href={`/activities/${activity.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-0.5 hover:text-primary"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{activity.name}</span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                        {formatVisit(activity.start_at, activity.timezone)}
+                        {activity.end_at
+                          ? ` – ${formatVisit(activity.end_at, activity.timezone)}`
+                          : ""}
+                      </span>
+                    </span>
+                  </Link>
+                  {activity.trip_id ? (
+                    <Link
+                      href={`/trips/${activity.trip_id}`}
+                      className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                    >
+                      <Backpack className="h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-44 truncate">
+                        {tripNames.get(activity.trip_id) ?? t("nav.trips")}
+                      </span>
+                      {inSelectedTrip ? (
+                        <Badge variant="neutral">{t("places.currentTrip")}</Badge>
+                      ) : null}
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{t("places.noTrip")}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
