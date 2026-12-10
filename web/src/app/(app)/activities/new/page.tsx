@@ -25,6 +25,8 @@ function NewActivityContent() {
   const searchParams = useSearchParams();
   const placeId = searchParams.get("place_id") ?? "";
   const tripId = searchParams.get("trip_id") ?? "";
+  const startAt = searchParams.get("start_at") ?? "";
+  const endAt = searchParams.get("end_at") ?? "";
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -69,7 +71,7 @@ function NewActivityContent() {
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <PageHeader
         title={t("activities.add")}
-        backHref={placeId ? `/places/${placeId}` : "/activities"}
+        backHref={placeId ? `/places/${placeId}` : tripId ? `/trips/${tripId}` : "/activities"}
         backLabel={t("common.back")}
       />
       <div className="animate-fade-in-up" style={{ animationDelay: "50ms" }}>
@@ -80,6 +82,8 @@ function NewActivityContent() {
             type: place ? activityTypeForPlace(place.type) : undefined,
             trip_id: tripId || undefined,
             place_id: placeId || undefined,
+            start_at: startAt || undefined,
+            end_at: endAt || undefined,
           }}
           submitting={create.isPending}
           onSubmit={(data) => {

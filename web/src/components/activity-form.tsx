@@ -38,6 +38,9 @@ export interface ActivityDefaults {
   type?: ActivityType;
   trip_id?: string;
   place_id?: string;
+  /** Naive `datetime-local` strings, ready for the form inputs. */
+  start_at?: string;
+  end_at?: string;
 }
 
 interface ActivityFormProps {
@@ -67,8 +70,8 @@ function toForm(activity?: Activity, defaults?: ActivityDefaults): FormState {
     type: activity?.type ?? defaults?.type ?? "sightseeing",
     trip_id: activity?.trip_id ?? defaults?.trip_id ?? "",
     place_id: activity?.place_id ?? defaults?.place_id ?? "",
-    start_at: toLocalInput(activity?.start_at),
-    end_at: toLocalInput(activity?.end_at),
+    start_at: activity ? toLocalInput(activity.start_at) : (defaults?.start_at ?? ""),
+    end_at: activity ? toLocalInput(activity.end_at) : (defaults?.end_at ?? ""),
     price: activity?.price ?? "",
     currency: activity?.currency ?? "",
     notes: activity?.notes ?? "",

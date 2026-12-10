@@ -153,6 +153,13 @@ function PlaceDetail() {
   }
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const openActivityForm = () => {
+    const params = new URLSearchParams({ place_id: data.id, trip_id: tripId });
+    if (visitStart) params.set("start_at", visitStart);
+    if (visitEnd) params.set("end_at", visitEnd);
+    router.push(`/activities/new?${params.toString()}`);
+  };
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <PageHeader
@@ -215,36 +222,19 @@ function PlaceDetail() {
                   {t("places.scheduleToTripHint")}
                 </p>
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{t("activities.trip")}</span>
                   <TripCombobox
                     value={tripId}
-                    onChange={setTripId}
+                    onChange={(value) => {
+                      setTripId(value);
+                      setTripMessage(null);
+                    }}
                     noneLabel={t("places.selectTrip")}
                   />
-                </div>
-                <Button
-                  disabled={!tripId}
-                  onClick={() =>
-                    router.push(
-                      `/activities/new?place_id=${encodeURIComponent(
-                        data.id,
-                      )}&trip_id=${encodeURIComponent(tripId)}`,
-                    )
-                  }
-                >
-                  <CalendarPlus className="h-4 w-4" />
-                  {t("places.createActivity")}
-                </Button>
-              </div>
-              {existingVisits && existingVisits.total > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("places.existingVisits", { count: existingVisits.total })}
-                </p>
-              ) : null}
-              <div className="flex flex-col gap-3 border-t border-border pt-4">
-                <p className="text-xs text-muted-foreground">{t("places.quickVisitHint")}</p>
-                <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                </label>
+                <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1">
                     <span className="text-xs text-muted-foreground">{t("places.visitStart")}</span>
                     <DateTimeLocalInput
@@ -259,27 +249,39 @@ function PlaceDetail() {
                       onChange={(e) => setVisitEnd(e.target.value)}
                     />
                   </label>
-                  <Button
-                    variant="outline"
-                    disabled={!tripId || addToTrip.isPending}
-                    onClick={() => {
-                      setTripMessage(null);
-                      addToTrip.mutate();
-                    }}
-                  >
-                    {addToTrip.isPending
-                      ? t("common.loading")
-                      : existingVisits && existingVisits.total > 0
-                        ? t("places.addAnotherVisit")
-                        : t("places.quickVisit")}
-                  </Button>
                 </div>
+              </div>
+              {existingVisits && existingVisits.total > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("places.existingVisits", { count: existingVisits.total })}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+                <Button disabled={!tripId} onClick={openActivityForm}>
+                  <CalendarPlus className="h-4 w-4" />
+                  {t("places.createActivity")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={!tripId || addToTrip.isPending}
+                  onClick={() => {
+                    setTripMessage(null);
+                    addToTrip.mutate();
+                  }}
+                >
+                  {addToTrip.isPending
+                    ? t("common.loading")
+                    : existingVisits && existingVisits.total > 0
+                      ? t("places.addAnotherVisit")
+                      : t("places.quickVisit")}
+                </Button>
                 {tripMessage ? (
                   <span role="status" className="text-sm text-muted-foreground">
                     {tripMessage}
                   </span>
                 ) : null}
               </div>
+              <p className="text-xs text-muted-foreground">{t("places.quickVisitHint")}</p>
             </CardContent>
           </Card>
         </>
@@ -392,7 +394,7 @@ function PlaceActivityHistory({
   selectedTripId: string;
 }) {
   const { t, locale } = useI18n();
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["activities", { place_id: placeId, sort: "newest", page_size: 100 }],
     queryFn: () =>
       api.listActivities({ place_id: placeId, sort: "newest", page_size: 100 }),
@@ -434,6 +436,17 @@ function PlaceActivityHistory({
       minute: "2-digit",
     });
 
+  const formatRange = (
+    startAt: string | null,
+    endAt: string | null,
+    timezone: string | null,
+  ) => {
+    const start = startAt ? formatVisit(startAt, timezone) : null;
+    const end = endAt ? formatVisit(endAt, timezone) : null;
+    if (start && end) return `${start} – ${end}`;
+    return start ?? end ?? t("trips.unscheduled");
+  };
+
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-5">
@@ -448,7 +461,16 @@ function PlaceActivityHistory({
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground">{t("places.relatedActivitiesHint")}</p>
-        {items.length === 0 ? (
+        {isLoading ? (
+          <Skeleton className="h-12 w-full" />
+        ) : isError ? (
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-danger">{t("common.error")}</p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("places.noRelatedActivities")}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
@@ -470,10 +492,7 @@ function PlaceActivityHistory({
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{activity.name}</span>
                       <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {formatVisit(activity.start_at, activity.timezone)}
-                        {activity.end_at
-                          ? ` – ${formatVisit(activity.end_at, activity.timezone)}`
-                          : ""}
+                        {formatRange(activity.start_at, activity.end_at, activity.timezone)}
                       </span>
                     </span>
                   </Link>
