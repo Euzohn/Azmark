@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useQuery } from "@tanstack/react-query";
-import { MapIcon } from "lucide-react";
+import { CalendarRange, Layers, MapIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -1191,7 +1191,7 @@ export default function MapPage() {
   const hasGround = groundRoutes.length > 0;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-5 overflow-x-clip">
       <PageHeader title={t("map.title")} subtitle={subtitle} />
 
       {isLoading ? <Skeleton className="h-[60vh] w-full" /> : null}
@@ -1220,7 +1220,7 @@ export default function MapPage() {
       {showMap && !isError ? (
         <>
           {routes.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4 border-y border-border py-4 sm:grid-cols-4">
+            <div className="grid min-w-0 grid-cols-2 gap-4 border-y border-border py-4 sm:grid-cols-4">
               <Stat label={t("map.stats.routes")} value={routes.length} />
               <Stat label={t("map.stats.stops")} value={summary.stops} />
               <Stat label={t("map.stats.countries")} value={summary.countries} />
@@ -1231,15 +1231,25 @@ export default function MapPage() {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t("map.layers")}>
+          <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mr-1">
+              <Layers aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span>{t("map.layers")}</span>
+            </div>
+            <div
+              className="grid min-w-0 grid-cols-3 gap-1.5 rounded-lg bg-muted/50 p-1 sm:flex sm:flex-wrap sm:gap-2 sm:bg-transparent sm:p-0"
+              role="group"
+              aria-label={t("map.layers")}
+            >
               {LAYER_FILTERS.map((item) => (
                 <Button
                   key={item.value}
+                  type="button"
                   size="sm"
                   variant={layer === item.value ? "default" : "outline"}
                   onClick={() => setLayer(item.value)}
-                  className="gap-1.5"
+                  aria-pressed={layer === item.value}
+                  className="h-auto min-h-10 min-w-0 gap-1.5 whitespace-normal px-2 py-2 text-[11px] leading-tight sm:h-8 sm:min-h-8 sm:whitespace-nowrap sm:px-3.5 sm:py-0 sm:text-xs"
                 >
                   {"dot" in item ? (
                     <span
@@ -1256,52 +1266,67 @@ export default function MapPage() {
               ))}
             </div>
             {years.length > 1 ? (
-              <Select
-                className="h-9 w-auto text-sm"
-                value={String(activeYear)}
-                onChange={(event) =>
-                  setYear(event.target.value === "all" ? "all" : Number(event.target.value))
-                }
-                aria-label={t("map.yearFilter")}
-              >
-                <option value="all">{t("map.allYears")}</option>
-                {years.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </Select>
+              <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card pl-3 sm:ml-auto sm:w-auto">
+                <CalendarRange
+                  aria-hidden
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  strokeWidth={1.75}
+                />
+                <Select
+                  className="h-11 min-w-0 flex-1 border-0 bg-transparent px-0 pr-8 text-sm focus:border-transparent focus:ring-0 sm:h-9 sm:w-auto"
+                  value={String(activeYear)}
+                  onChange={(event) =>
+                    setYear(event.target.value === "all" ? "all" : Number(event.target.value))
+                  }
+                  aria-label={t("map.yearFilter")}
+                >
+                  <option value="all">{t("map.allYears")}</option>
+                  {years.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             ) : null}
           </div>
 
           <div
-            className={`grid gap-4 ${
-              longestRoutes.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_20rem]" : ""
-            }`}
+            className={cn(
+              "grid min-w-0 gap-4",
+              longestRoutes.length > 0 && "xl:grid-cols-[minmax(0,1fr)_20rem]",
+            )}
           >
-            <Card className="overflow-hidden p-0">
-              <div ref={containerRef} className="h-[55dvh] min-h-[24rem] w-full xl:h-[70dvh]" />
+            <Card className="min-w-0 overflow-hidden p-0">
+              <div
+                ref={containerRef}
+                className="h-[55dvh] min-h-[24rem] w-full min-w-0 xl:h-[70dvh]"
+              />
             </Card>
             {longestRoutes.length > 0 ? (
-              <Card className="xl:max-h-[70dvh] xl:overflow-y-auto">
+              <Card className="min-w-0 xl:max-h-[70dvh] xl:overflow-y-auto">
                 <CardHeader>
                   <CardTitle>{t("map.longest")}</CardTitle>
                 </CardHeader>
-                <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+                <CardContent className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-1">
                   {longestRoutes.map((route) => {
                     return (
                       <Link
                         key={route.id}
                         href={routeHref(route)}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 px-3 py-2.5 transition-colors hover:bg-accent/40"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/70 px-3 py-2.5 transition-colors hover:bg-accent/40"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 truncate text-sm font-medium">
-                            <AirportName value={route.origin.code ?? route.origin.name} />
-                            <span className="text-muted-foreground">→</span>
-                            <AirportName
-                              value={route.destination.code ?? route.destination.name}
-                            />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+                            <span className="min-w-0 truncate">
+                              <AirportName value={route.origin.code ?? route.origin.name} />
+                            </span>
+                            <span className="shrink-0 text-muted-foreground">→</span>
+                            <span className="min-w-0 truncate">
+                              <AirportName
+                                value={route.destination.code ?? route.destination.name}
+                              />
+                            </span>
                           </div>
                           <div className="mt-0.5 truncate text-xs text-muted-foreground">
                             {[route.service_number, route.carrier].filter(Boolean).join(" · ")}
@@ -1319,7 +1344,7 @@ export default function MapPage() {
               </Card>
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="break-words text-xs text-muted-foreground">
             {t("map.coverageHint")} {t("map.greatCircleNote")}
             {hasGround ? ` ${t("map.groundNote")}` : ""}
             {routes.length > 0 ? ` ${t("map.zoomHint")}` : ""}
@@ -1334,13 +1359,15 @@ export default function MapPage() {
               <Link
                 href={routeHref(selectedRoute)}
                 onClick={() => setSelectedRouteId(null)}
-                className="flex items-center justify-between gap-4 rounded-lg border border-border p-4 text-sm font-medium"
+                className="flex min-w-0 items-center justify-between gap-4 rounded-lg border border-border p-4 text-sm font-medium"
               >
-                <span>
+                <span className="min-w-0 truncate">
                   {selectedRoute.origin.code ?? selectedRoute.origin.name} →{" "}
                   {selectedRoute.destination.code ?? selectedRoute.destination.name}
                 </span>
-                <span className="text-xs text-muted-foreground">{selectedRoute.service_number}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {selectedRoute.service_number}
+                </span>
               </Link>
             ) : null}
           </BottomSheet>
