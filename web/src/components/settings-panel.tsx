@@ -62,6 +62,9 @@ const PALETTE_KEYS: Record<Palette, { name: string; hint: string }> = {
   tidal: { name: "settings.palette.tidal", hint: "settings.palette.tidalHint" },
   harbor: { name: "settings.palette.harbor", hint: "settings.palette.harborHint" },
   moss: { name: "settings.palette.moss", hint: "settings.palette.mossHint" },
+  dune: { name: "settings.palette.dune", hint: "settings.palette.duneHint" },
+  dusk: { name: "settings.palette.dusk", hint: "settings.palette.duskHint" },
+  plum: { name: "settings.palette.plum", hint: "settings.palette.plumHint" },
 };
 
 function AppearanceSettings() {

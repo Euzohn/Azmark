@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var p=localStorage.getItem('azmark-palette');if(p!=='tidal'&&p!=='harbor'&&p!=='moss')p='tidal';document.documentElement.dataset.palette=p;var t=localStorage.getItem('azmark-theme');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){document.documentElement.dataset.palette='tidal'}})();`,
+            __html: `(function(){try{var p=localStorage.getItem('azmark-palette');if(p!=='tidal'&&p!=='harbor'&&p!=='moss'&&p!=='dune'&&p!=='dusk'&&p!=='plum')p='tidal';document.documentElement.dataset.palette=p;var t=localStorage.getItem('azmark-theme');var d=t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){document.documentElement.dataset.palette='tidal'}})();`,
           }}
         />
       </head>

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark" | "system";
-export type Palette = "tidal" | "harbor" | "moss";
+export type Palette = "tidal" | "harbor" | "moss" | "dune" | "dusk" | "plum";
 
 const STORAGE_KEY = "azmark-theme";
 const PALETTE_STORAGE_KEY = "azmark-palette";
@@ -18,6 +18,9 @@ export const PALETTE_OPTIONS: {
   { value: "tidal", swatches: ["#245b64", "#4a7653", "#72c7c3"] },
   { value: "harbor", swatches: ["#315a72", "#4e7468", "#88bace"] },
   { value: "moss", swatches: ["#4b6245", "#376e6d", "#b7c99d"] },
+  { value: "dune", swatches: ["#8a5a3b", "#6f7960", "#d6a47e"] },
+  { value: "dusk", swatches: ["#4f6173", "#60766d", "#9fb9d1"] },
+  { value: "plum", swatches: ["#785061", "#6e7465", "#d4a4b5"] },
 ];
 
 function emit() {
@@ -44,7 +47,14 @@ function getServerSnapshot(): Theme {
 }
 
 function isPalette(value: string | null): value is Palette {
-  return value === "tidal" || value === "harbor" || value === "moss";
+  return (
+    value === "tidal" ||
+    value === "harbor" ||
+    value === "moss" ||
+    value === "dune" ||
+    value === "dusk" ||
+    value === "plum"
+  );
 }
 
 function getPaletteSnapshot(): Palette {
