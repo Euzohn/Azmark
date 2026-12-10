@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Image as ImageIcon, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -10,7 +11,6 @@ import { PhotoForm } from "@/components/photo-form";
 import { PhotoImage } from "@/components/photo-image";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Button } from "@/components/ui/button";
-import { EntityDetailHero } from "@/components/entity-detail";
 import { DetailField, DetailSection } from "@/components/transport-detail";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
@@ -173,28 +173,43 @@ function PhotoDetail() {
         </>
       ) : (
         <>
-          <EntityDetailHero
-            backHref={backHref}
-            eyebrow={t("photos.detail")}
-            title={data.filename}
-            subtitle={t("photos.fileInfo", { type: data.mime_type, size: formatSize(data.size) })}
-            icon={<ImageIcon className="h-4 w-4" strokeWidth={1.75} />}
-            actions={detailActions}
-            sideLabel={t("photos.capturedAt")}
-            sideValue={
-              data.captured_at ? formatDateTime(data.captured_at, locale) : t("photos.noDate")
-            }
-            sideMeta={coordinates ?? t("photos.noLocation")}
-            media={
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t("common.back")}
+            </Link>
+            <div className="flex items-center gap-2">{detailActions}</div>
+          </div>
+
+          <section className="animate-fade-in-up overflow-hidden rounded-[2rem] border border-border/80 bg-foreground text-background">
+            <div className="flex min-h-[10rem] items-center justify-center bg-black/20 p-2 sm:p-4">
               <PhotoImage
                 id={data.id}
                 alt={data.filename}
                 variant="full"
                 eager
-                className="absolute inset-0 h-full w-full object-cover"
+                className="mx-auto block h-auto max-h-[calc(100dvh-13rem)] w-auto max-w-full object-contain"
               />
-            }
-          />
+            </div>
+            <div className="flex flex-wrap items-end justify-between gap-5 border-t border-background/12 px-5 py-4 md:px-7">
+              <div className="min-w-0">
+                <div className="eyebrow text-background/55">{t("photos.capturedAt")}</div>
+                <div className="mt-1 font-display text-2xl font-medium tracking-[-0.035em]">
+                  {data.captured_at
+                    ? formatDateTime(data.captured_at, locale)
+                    : t("photos.noDate")}
+                </div>
+                <div className="mt-2 truncate text-xs text-background/50">{data.filename}</div>
+              </div>
+              <div className="text-right text-xs text-background/55">
+                <div>{coordinates ?? t("photos.noLocation")}</div>
+                <div className="mt-1">{t("photos.fileInfo", { type: data.mime_type, size: formatSize(data.size) })}</div>
+              </div>
+            </div>
+          </section>
 
           <div className="grid gap-8 md:grid-cols-2">
             <DetailSection title={t("photos.location")}>
@@ -214,6 +229,15 @@ function PhotoDetail() {
                 <DetailField
                   label={t("photos.uploadedAt")}
                   value={formatDateTime(data.created_at, locale)}
+                />
+              </dl>
+            </DetailSection>
+            <DetailSection title={t("photos.filename")}>
+              <dl className="grid gap-5">
+                <DetailField label={t("photos.filename")} value={data.filename} />
+                <DetailField
+                  label={t("photos.fileDetails")}
+                  value={`${data.mime_type} · ${formatSize(data.size)}`}
                 />
               </dl>
             </DetailSection>
