@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, Layers, MapIcon } from "lucide-react";
+import { ArrowUpRight, CalendarRange, Layers, MapIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -17,15 +17,12 @@ import type {
 
 import { useTheme } from "@/components/theme-provider";
 import { AirportName } from "@/components/airport-name";
-import { PageHeader } from "@/components/page-header";
 import { PhotoImage } from "@/components/photo-image";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat } from "@/components/ui/stat";
 import { api, photoImageUrl } from "@/lib/api";
 import { clusterByDistance, greatCircle, type LonLat } from "@/lib/geo";
 import { useI18n } from "@/lib/i18n";
@@ -173,6 +170,61 @@ function routeHref(route: MapRoute): string {
   if (route.type === "train") return `/trains/${route.id}`;
   if (route.type === "other") return `/transports/${route.id}`;
   return `/flights/${route.id}`;
+}
+
+function LongestRoutesPanel({
+  routes,
+  className,
+}: {
+  routes: MapRoute[];
+  className?: string;
+}) {
+  const { t, locale } = useI18n();
+  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+
+  return (
+    <aside
+      className={cn(
+        "surface-card rounded-[1.5rem] border border-border/80 bg-card/90 p-4 backdrop-blur-xl",
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-3 px-1 pb-3">
+        <h2 className="font-display text-2xl font-medium tracking-[-0.035em]">{t("map.longest")}</h2>
+        <span className="eyebrow text-muted-foreground">{routes.length}</span>
+      </div>
+      <div className="flex flex-col">
+        {routes.map((route) => (
+          <Link
+            key={route.id}
+            href={routeHref(route)}
+            className="group flex min-w-0 items-center justify-between gap-3 border-t border-border/70 py-3.5 transition-colors hover:text-primary"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+                <span className="min-w-0 truncate">
+                  <AirportName value={route.origin.code ?? route.origin.name} />
+                </span>
+                <span className="shrink-0 text-muted-foreground">→</span>
+                <span className="min-w-0 truncate">
+                  <AirportName value={route.destination.code ?? route.destination.name} />
+                </span>
+              </div>
+              <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                {[route.service_number, route.carrier].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                {t("map.km", { value: numberFormat.format(route.distance_km ?? 0) })}
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50 transition-[color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+            </div>
+          </Link>
+        ))}
+      </div>
+    </aside>
+  );
 }
 
 // Zoom interpolation must stay the TOP-LEVEL expression: the style spec
@@ -1191,15 +1243,15 @@ export default function MapPage() {
   const hasGround = groundRoutes.length > 0;
 
   return (
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-5 overflow-x-clip">
-      <PageHeader title={t("map.title")} subtitle={subtitle} />
-
-      {isLoading ? <Skeleton className="h-[60vh] w-full" /> : null}
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-3 overflow-x-clip">
+      {isLoading ? (
+        <Skeleton className="h-[68dvh] min-h-[30rem] w-full rounded-[1.75rem]" />
+      ) : null}
 
       {isError ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-card p-5"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-card p-5"
         >
           <span className="text-sm text-danger">{t("common.error")}</span>
           <Button variant="outline" onClick={() => void refetch()}>
@@ -1219,132 +1271,130 @@ export default function MapPage() {
 
       {showMap && !isError ? (
         <>
-          {routes.length > 0 ? (
-            <div className="grid min-w-0 grid-cols-2 gap-4 border-y border-border py-4 sm:grid-cols-4">
-              <Stat label={t("map.stats.routes")} value={routes.length} />
-              <Stat label={t("map.stats.stops")} value={summary.stops} />
-              <Stat label={t("map.stats.countries")} value={summary.countries} />
-              <Stat
-                label={t("map.stats.distance")}
-                value={t("map.km", { value: numberFormat.format(summary.distance) })}
-              />
-            </div>
-          ) : null}
+          <div className="relative">
+            <div className="relative h-[68dvh] min-h-[30rem] overflow-hidden rounded-[1.75rem] border border-border/80 bg-muted shadow-[0_38px_90px_-64px_color-mix(in_srgb,var(--foreground)_45%,transparent)] md:h-[74dvh] xl:h-[78dvh] xl:min-h-[40rem]">
+              <div ref={containerRef} className="absolute inset-0" />
 
-          <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mr-1">
-              <Layers aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              <span>{t("map.layers")}</span>
-            </div>
-            <div
-              className="grid min-w-0 grid-cols-3 gap-1.5 rounded-lg bg-muted/50 p-1 sm:flex sm:flex-wrap sm:gap-2 sm:bg-transparent sm:p-0"
-              role="group"
-              aria-label={t("map.layers")}
-            >
-              {LAYER_FILTERS.map((item) => (
-                <Button
-                  key={item.value}
-                  type="button"
-                  size="sm"
-                  variant={layer === item.value ? "default" : "outline"}
-                  onClick={() => setLayer(item.value)}
-                  aria-pressed={layer === item.value}
-                  className="h-auto min-h-10 min-w-0 gap-1.5 whitespace-normal px-2 py-2 text-[11px] leading-tight sm:h-8 sm:min-h-8 sm:whitespace-nowrap sm:px-3.5 sm:py-0 sm:text-xs"
-                >
-                  {"dot" in item ? (
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "h-2 w-2 shrink-0 rounded-full transition-shadow",
-                        layer === item.value && "ring-2 ring-card/70",
-                      )}
-                      style={{ backgroundColor: item.dot }}
-                    />
-                  ) : null}
-                  {t(item.key)}
-                </Button>
-              ))}
-            </div>
-            {years.length > 1 ? (
-              <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card pl-3 sm:ml-auto sm:w-auto">
-                <CalendarRange
-                  aria-hidden
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  strokeWidth={1.75}
-                />
-                <Select
-                  className="h-11 min-w-0 flex-1 border-0 bg-transparent px-0 pr-8 text-sm focus:border-transparent focus:ring-0 sm:h-9 sm:w-auto"
-                  value={String(activeYear)}
-                  onChange={(event) =>
-                    setYear(event.target.value === "all" ? "all" : Number(event.target.value))
-                  }
-                  aria-label={t("map.yearFilter")}
-                >
-                  <option value="all">{t("map.allYears")}</option>
-                  {years.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </Select>
+              <div className="map-vignette pointer-events-none absolute inset-0 z-10" />
+
+              <div className="absolute left-3 top-3 z-10 max-w-[calc(100%-7.5rem)] rounded-[1.35rem] border border-border/80 bg-card/90 p-4 shadow-[0_24px_60px_-44px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:left-5 sm:top-5 sm:max-w-[22rem] sm:p-5">
+                <div className="eyebrow flex items-center gap-2 text-muted-foreground">
+                  <MapIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {t("app.tagline")}
+                </div>
+                <h1 className="mt-2 font-display text-4xl font-medium leading-none tracking-[-0.055em] text-foreground sm:text-5xl">
+                  {t("map.title")}
+                </h1>
+                <p className="mt-2 hidden line-clamp-2 text-xs leading-5 text-muted-foreground sm:block">
+                  {subtitle}
+                </p>
+
+                {routes.length > 0 ? (
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/75 pt-4">
+                    <div>
+                      <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                        {routes.length}
+                      </dd>
+                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                        {t("map.stats.routes")}
+                      </dt>
+                    </div>
+                    <div>
+                      <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                        {summary.stops}
+                      </dd>
+                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                        {t("map.stats.stops")}
+                      </dt>
+                    </div>
+                    <div>
+                      <dd className="font-display text-2xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                        {summary.countries}
+                      </dd>
+                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                        {t("map.stats.countries")}
+                      </dt>
+                    </div>
+                    <div>
+                      <dd className="truncate font-display text-xl font-medium leading-none tracking-[-0.035em] tabular-nums">
+                        {t("map.km", { value: numberFormat.format(summary.distance) })}
+                      </dd>
+                      <dt className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                        {t("map.stats.distance")}
+                      </dt>
+                    </div>
+                  </dl>
+                ) : null}
               </div>
+
+              {years.length > 1 ? (
+                <div className="absolute right-3 top-3 z-20 flex h-10 items-center rounded-full border border-border/80 bg-card/90 pl-3 shadow-[0_18px_40px_-30px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:right-5 sm:top-5">
+                  <CalendarRange className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                  <Select
+                    className="h-10 w-[6.7rem] border-0 bg-transparent px-2 pr-7 text-xs focus:border-transparent focus:ring-0"
+                    value={String(activeYear)}
+                    onChange={(event) =>
+                      setYear(event.target.value === "all" ? "all" : Number(event.target.value))
+                    }
+                    aria-label={t("map.yearFilter")}
+                  >
+                    <option value="all">{t("map.allYears")}</option>
+                    {years.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ) : null}
+
+              <div className="absolute bottom-4 left-1/2 z-20 w-[calc(100%-1.5rem)] -translate-x-1/2 sm:bottom-5 sm:w-auto">
+                <div className="overflow-x-auto rounded-full border border-border/80 bg-card/90 p-1.5 shadow-[0_22px_54px_-38px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl">
+                  <div className="flex min-w-max items-center gap-1" role="group" aria-label={t("map.layers")}>
+                    <span className="flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+                      <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span className="hidden sm:inline">{t("map.layers")}</span>
+                    </span>
+                    {LAYER_FILTERS.map((item) => (
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => setLayer(item.value)}
+                        aria-pressed={layer === item.value}
+                        className={cn(
+                          "flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                          layer === item.value
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        {"dot" in item ? (
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "h-2 w-2 shrink-0 rounded-full",
+                              layer === item.value && "ring-2 ring-card/60",
+                            )}
+                            style={{ backgroundColor: item.dot }}
+                          />
+                        ) : null}
+                        {t(item.key)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {longestRoutes.length > 0 ? (
+              <LongestRoutesPanel
+                routes={longestRoutes}
+                className="relative z-20 mt-4 xl:absolute xl:right-5 xl:top-[11rem] xl:mt-0 xl:max-h-[calc(100%-13rem)] xl:w-[22rem] xl:overflow-y-auto"
+              />
             ) : null}
           </div>
 
-          <div
-            className={cn(
-              "grid min-w-0 gap-4",
-              longestRoutes.length > 0 && "xl:grid-cols-[minmax(0,1fr)_20rem]",
-            )}
-          >
-            <Card className="min-w-0 overflow-hidden p-0">
-              <div
-                ref={containerRef}
-                className="h-[55dvh] min-h-[24rem] w-full min-w-0 xl:h-[70dvh]"
-              />
-            </Card>
-            {longestRoutes.length > 0 ? (
-              <Card className="min-w-0 xl:max-h-[70dvh] xl:overflow-y-auto">
-                <CardHeader>
-                  <CardTitle>{t("map.longest")}</CardTitle>
-                </CardHeader>
-                <CardContent className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                  {longestRoutes.map((route) => {
-                    return (
-                      <Link
-                        key={route.id}
-                        href={routeHref(route)}
-                        className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/70 px-3 py-2.5 transition-colors hover:bg-accent/40"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-                            <span className="min-w-0 truncate">
-                              <AirportName value={route.origin.code ?? route.origin.name} />
-                            </span>
-                            <span className="shrink-0 text-muted-foreground">→</span>
-                            <span className="min-w-0 truncate">
-                              <AirportName
-                                value={route.destination.code ?? route.destination.name}
-                              />
-                            </span>
-                          </div>
-                          <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {[route.service_number, route.carrier].filter(Boolean).join(" · ")}
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {t("map.km", {
-                            value: numberFormat.format(route.distance_km ?? 0),
-                          })}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            ) : null}
-          </div>
-          <p className="break-words text-xs text-muted-foreground">
+          <p className="break-words px-1 text-xs leading-5 text-muted-foreground">
             {t("map.coverageHint")} {t("map.greatCircleNote")}
             {hasGround ? ` ${t("map.groundNote")}` : ""}
             {routes.length > 0 ? ` ${t("map.zoomHint")}` : ""}

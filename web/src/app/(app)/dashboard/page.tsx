@@ -3,9 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
+  ArrowUpRight,
   Backpack,
   Bus,
   CalendarDays,
+  Clock3,
   Plane,
   PlaneTakeoff,
   TrainFront,
@@ -15,20 +17,15 @@ import Link from "next/link";
 import { AirlineLogo } from "@/components/airline-logo";
 import { AirlineName } from "@/components/airline-name";
 import { AirportName } from "@/components/airport-name";
-import { PageHeader } from "@/components/page-header";
 import { FlightStatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat } from "@/components/ui/stat";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-store";
 import { daysUntilDeparture, formatZonedDateTime } from "@/lib/datetime";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
-import type { DashboardRecord } from "@/lib/types";
+import type { BreakdownItem, DashboardRecord, DashboardStats } from "@/lib/types";
 
 function recordHref(record: DashboardRecord): string {
   if (record.type === "train") return `/trains/${record.id}`;
@@ -42,64 +39,93 @@ function RecordTypeIcon({ type, className = "h-4 w-4" }: { type: string; classNa
   return <Plane className={className} />;
 }
 
-function RecordRow({ record, delay = 0 }: { record: DashboardRecord; delay?: number }) {
-  const { locale } = useI18n();
-  const dateLabel = formatZonedDateTime(
-    record.departure_time,
-    locale,
-    record.departure_timezone,
-    {
+function recordDateParts(record: DashboardRecord, locale: string) {
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    formatZonedDateTime(record.departure_time, locale, record.departure_timezone, options);
+
+  return {
+    day: format({ day: "2-digit" }),
+    month: format({ month: "short" }),
+    monthLong: format({ month: "long" }),
+    year: format({ year: "numeric" }),
+    weekday: format({ weekday: "long" }),
+    time: format({ hour: "2-digit", minute: "2-digit" }),
+    summary: format({
+      weekday: "short",
       month: "short",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
       timeZoneName: "short",
-    },
-  );
+    }),
+  };
+}
+
+function RecordRow({ record }: { record: DashboardRecord }) {
+  const { locale } = useI18n();
+  const parts = recordDateParts(record, locale);
 
   return (
     <Link
       href={recordHref(record)}
-      className="flex animate-fade-in-up items-center gap-3 rounded-xl px-2 py-2.5 transition-all duration-200 hover:bg-accent hover:pl-3"
-      style={{ animationDelay: `${delay}ms` }}
+      className="group grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/75 py-5 transition-[padding,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] first:border-t hover:border-primary/30 hover:px-2 sm:grid-cols-[4.25rem_minmax(0,1fr)_auto] sm:gap-5 sm:py-6"
     >
-      {record.type === "flight" ? (
-        <AirlineLogo code={record.airline_code} className="h-9 w-9" />
-      ) : (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
-          <RecordTypeIcon type={record.type} />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 truncate text-sm font-medium">
-          <span className="truncate">
-            {record.origin ? <AirportName value={record.origin} /> : "—"}
-          </span>
-          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.5} />
-          <span className="truncate">
-            {record.destination ? <AirportName value={record.destination} /> : "—"}
-          </span>
-          {record.service_number ? (
-            <span className="ml-1 shrink-0 text-xs font-normal text-muted-foreground">
-              {record.service_number}
-            </span>
-          ) : null}
-        </div>
-        <div className="mt-0.5 truncate text-xs text-muted-foreground">{dateLabel}</div>
+      <div className="flex flex-col border-r border-border/70 pr-3">
+        <span className="font-display text-2xl font-medium leading-none tracking-[-0.04em] tabular-nums text-foreground sm:text-3xl">
+          {parts.day}
+        </span>
+        <span className="eyebrow mt-1.5 text-[9px] tracking-[0.16em] text-muted-foreground">
+          {parts.month}
+        </span>
       </div>
-      <FlightStatusBadge status={record.status} />
+
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          {record.type === "flight" ? (
+            <AirlineLogo code={record.airline_code} className="h-7 w-7 sm:h-8 sm:w-8" />
+          ) : (
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground sm:h-8 sm:w-8">
+              <RecordTypeIcon type={record.type} className="h-3.5 w-3.5" />
+            </span>
+          )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold tracking-[-0.01em] text-foreground">
+            <span className="max-w-[12rem] truncate">
+              {record.origin ? <AirportName value={record.origin} /> : "—"}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.25} />
+            <span className="max-w-[12rem] truncate">
+              {record.destination ? <AirportName value={record.destination} /> : "—"}
+            </span>
+            {record.service_number ? (
+              <span className="ml-1 shrink-0 text-[11px] font-normal tracking-normal text-muted-foreground">
+                {record.service_number}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <div className="mt-1.5 truncate text-xs text-muted-foreground">{parts.summary}</div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <span className="hidden sm:inline-flex">
+          <FlightStatusBadge status={record.status} />
+        </span>
+        <ArrowUpRight className="h-4 w-4 text-muted-foreground/50 transition-[color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+      </div>
     </Link>
   );
 }
 
-function UpcomingTicket({ record }: { record: DashboardRecord }) {
+function UpcomingHero({ record }: { record: DashboardRecord }) {
   const { t, locale } = useI18n();
-  const departure = record.departure_time ? new Date(record.departure_time) : null;
-  const valid = departure && !Number.isNaN(departure.getTime()) ? departure : null;
+  const parts = recordDateParts(record, locale);
   const days = daysUntilDeparture(record.departure_time, record.departure_timezone);
-  const formatDeparture = (options: Intl.DateTimeFormatOptions) =>
-    formatZonedDateTime(record.departure_time, locale, record.departure_timezone, options);
-
+  const typeLabel =
+    record.type === "train"
+      ? t("dashboard.stats.trains")
+      : record.type === "other"
+        ? t("dashboard.stats.transports")
+        : t("dashboard.stats.flights");
   const countdown =
     days === null
       ? null
@@ -112,30 +138,44 @@ function UpcomingTicket({ record }: { record: DashboardRecord }) {
             : t("dashboard.departsInDays", { days });
 
   return (
-    <Card className="relative animate-fade-in-up overflow-hidden">
-      <div className="absolute inset-x-0 top-0 h-0.5 bg-primary" />
-
-      <CardContent className="relative flex flex-col gap-6 p-6 sm:flex-row sm:items-stretch sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
-              <PlaneTakeoff className="h-3.5 w-3.5" />
+    <section className="dashboard-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-hero-foreground">
+      <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-70" />
+      <div className="relative grid min-h-[430px] lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.72fr)]">
+        <div className="flex min-w-0 flex-col p-6 sm:p-8 lg:p-11 xl:p-12">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="eyebrow inline-flex items-center gap-2 rounded-full border border-hero-border bg-white/[0.06] px-3 py-1.5 text-hero-foreground">
+              <PlaneTakeoff className="h-3.5 w-3.5" strokeWidth={1.75} />
               {t("dashboard.upcoming")}
             </span>
-            {countdown ? <Badge variant="primary">{countdown}</Badge> : null}
-            {record.service_number ? <Badge>{record.service_number}</Badge> : null}
+            {countdown ? (
+              <span className="rounded-full bg-hero-foreground px-3 py-1.5 text-xs font-semibold text-hero">
+                {countdown}
+              </span>
+            ) : null}
+            {record.service_number ? (
+              <span className="rounded-full border border-hero-border px-3 py-1.5 text-xs font-medium tabular-nums text-hero-muted">
+                {record.service_number}
+              </span>
+            ) : null}
           </div>
 
-          <Link href={recordHref(record)} className="group flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              <span>{record.origin ?? "—"}</span>
-              <ArrowRight
-                className="h-6 w-6 text-primary transition-transform duration-200 group-hover:translate-x-1 sm:h-7 sm:w-7"
-                strokeWidth={2}
-              />
-              <span>{record.destination ?? "—"}</span>
+          <Link href={recordHref(record)} className="group mt-10 flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 font-display text-[clamp(2.9rem,6vw,6.2rem)] font-medium leading-[0.9] tracking-[-0.065em]">
+              <span className="max-w-full break-words">{record.origin ?? "—"}</span>
+              <span
+                aria-hidden
+                className="relative flex h-9 w-14 shrink-0 items-center justify-center text-hero-foreground/70 sm:h-11 sm:w-20"
+              >
+                <span className="absolute inset-x-0 top-1/2 h-px bg-current opacity-45" />
+                <span className="absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-current" />
+                <ArrowRight
+                  className="relative h-6 w-6 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-2 sm:h-8 sm:w-8"
+                  strokeWidth={1.5}
+                />
+              </span>
+              <span className="max-w-full break-words">{record.destination ?? "—"}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-hero-muted">
               <span>
                 <AirportName value={record.origin} />
               </span>
@@ -146,54 +186,229 @@ function UpcomingTicket({ record }: { record: DashboardRecord }) {
             </div>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <CalendarDays className="h-4 w-4 text-primary/80" />
-              {valid
-                ? formatDeparture({
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZoneName: "short",
-                  })
-                : "—"}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              {record.type === "flight" ? (
-                <AirlineName code={record.airline_code} fallback={record.carrier} />
-              ) : (
-                <>{record.carrier ?? record.service_number ?? "—"}</>
-              )}
-            </span>
-            <FlightStatusBadge status={record.status} />
+          <div className="mt-auto grid gap-6 border-t border-hero-border pt-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <div className="eyebrow flex items-center gap-2 text-hero-muted">
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  {t("dashboard.upcoming")}
+                </div>
+                <div className="mt-2 text-sm font-medium text-hero-foreground">{parts.summary}</div>
+              </div>
+              <div>
+                <div className="eyebrow text-hero-muted">{typeLabel}</div>
+                <div className="mt-2 text-sm font-medium text-hero-foreground">
+                  {record.type === "flight" ? (
+                    <AirlineName code={record.airline_code} fallback={record.carrier} />
+                  ) : (
+                    <>{record.carrier ?? record.service_number ?? "—"}</>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href={recordHref(record)}
+              className="group/cta inline-flex w-fit items-center gap-3 rounded-full border border-hero-border bg-white/[0.06] px-5 py-3 text-sm font-medium text-hero-foreground transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/[0.1]"
+            >
+              {t("dashboard.openRecord")}
+              <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:-translate-y-0.5 group-hover/cta:translate-x-0.5" />
+            </Link>
           </div>
         </div>
 
-        {valid ? (
-          <div className="flex shrink-0 items-center gap-5 rounded-2xl border border-border bg-muted/40 px-5 py-4 sm:flex-col sm:items-center sm:justify-center sm:gap-1">
-            <div className="text-center">
-              <div className="font-display text-4xl font-semibold leading-none tabular-nums text-foreground">
-                {formatDeparture({ day: "2-digit" })}
-              </div>
-              <div className="mt-1 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                {formatDeparture({ month: "short" })}
-              </div>
+        <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden border-t border-hero-border p-8 lg:min-h-0 lg:border-l lg:border-t-0">
+          <div aria-hidden className="absolute h-[19rem] w-[19rem] rounded-full border border-white/10" />
+          <div
+            aria-hidden
+            className="absolute h-[15rem] w-[15rem] rounded-full border border-dashed border-white/15"
+          />
+          <div
+            aria-hidden
+            className="absolute h-[10.5rem] w-[10.5rem] rounded-full bg-white/[0.025] shadow-[inset_0_0_60px_rgba(255,255,255,0.04)]"
+          />
+
+          <span className="eyebrow absolute left-6 top-6 text-hero-muted">{t("app.name")}</span>
+          <span className="absolute bottom-6 right-6 text-right text-[10px] uppercase tracking-[0.18em] text-hero-muted">
+            {typeLabel}
+            {record.service_number ? ` · ${record.service_number}` : ""}
+          </span>
+
+          <div className="relative text-center">
+            <div className="eyebrow text-hero-muted">{parts.monthLong}</div>
+            <div className="mt-2 font-display text-[clamp(6rem,10vw,9rem)] font-medium leading-[0.72] tracking-[-0.075em] tabular-nums text-hero-foreground">
+              {parts.day}
             </div>
-            <div className="hidden h-px w-10 bg-border sm:block" />
-            <div className="text-center">
-              <div className="text-lg font-semibold tabular-nums text-foreground">
-                {formatDeparture({ hour: "2-digit", minute: "2-digit" })}
-              </div>
-              <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                {formatDeparture({ weekday: "short" })}
-              </div>
+            <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-muted">
+              {parts.year}
             </div>
+            <div className="mx-auto my-5 h-px w-14 bg-hero-border" />
+            <div className="font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-hero-foreground">
+              {parts.time}
+            </div>
+            <div className="mt-1 text-xs text-hero-muted">{parts.weekday}</div>
           </div>
-        ) : null}
-      </CardContent>
-    </Card>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function NoUpcomingHero() {
+  const { t } = useI18n();
+
+  return (
+    <section className="dashboard-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-hero-foreground">
+      <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-60" />
+      <div className="relative grid gap-10 p-7 sm:p-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-center lg:p-12">
+        <div>
+          <div className="eyebrow flex items-center gap-2 text-hero-muted">
+            <PlaneTakeoff className="h-4 w-4" />
+            {t("dashboard.upcoming")}
+          </div>
+          <h2 className="mt-5 max-w-3xl font-display text-[clamp(2.6rem,5vw,5rem)] font-medium leading-[0.98] tracking-[-0.055em]">
+            {t("dashboard.noUpcoming")}
+          </h2>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
+            {t("dashboard.noUpcomingHint")}
+          </p>
+          <Link
+            href="/flights/new"
+            className="group mt-8 inline-flex items-center gap-3 rounded-full bg-hero-foreground px-5 py-3 text-sm font-semibold text-hero transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
+          >
+            <Plane className="h-4 w-4" />
+            {t("flights.add")}
+            <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+
+        <div className="relative hidden h-52 items-center justify-center lg:flex">
+          <div aria-hidden className="absolute h-48 w-48 rounded-full border border-white/10" />
+          <div aria-hidden className="absolute h-36 w-36 rounded-full border border-dashed border-white/15" />
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-white/[0.06] text-hero-foreground">
+            <PlaneTakeoff className="h-9 w-9" strokeWidth={1.25} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FootprintBand({
+  stats,
+  byMonth,
+}: {
+  stats: DashboardStats;
+  byMonth: BreakdownItem[];
+}) {
+  const { t, locale } = useI18n();
+  const metrics = [
+    { label: t("dashboard.stats.countries"), value: stats.countries },
+    { label: t("dashboard.stats.cities"), value: stats.cities },
+    { label: t("dashboard.stats.journeys"), value: stats.journeys },
+    { label: t("dashboard.stats.hotels"), value: stats.hotels },
+  ];
+  const max = Math.max(1, ...byMonth.map((item) => item.count));
+  const total = byMonth.reduce((sum, item) => sum + item.count, 0);
+
+  return (
+    <section className="animate-fade-in-up border-y border-border/80 py-8 md:py-10">
+      <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr_0.9fr] lg:gap-12">
+        <Link href="/map" className="group min-w-0">
+          <div className="eyebrow text-muted-foreground">{t("dashboard.footprint")}</div>
+          <div className="mt-3 flex min-w-0 items-baseline gap-3">
+            <span className="truncate font-display text-[clamp(3.4rem,7vw,6.5rem)] font-medium leading-none tracking-[-0.065em] tabular-nums text-foreground">
+              {Math.round(stats.distance_km).toLocaleString(locale)}
+            </span>
+            <span className="font-display text-xl text-muted-foreground">{t("stats.km")}</span>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors group-hover:text-primary">
+            {t("dashboard.stats.distance")}
+            <ArrowUpRight className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </div>
+        </Link>
+
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-7 lg:border-l lg:border-border/80 lg:pl-10">
+          {metrics.map((metric) => (
+            <div key={metric.label}>
+              <dd className="font-display text-3xl font-medium leading-none tracking-[-0.04em] tabular-nums text-foreground md:text-4xl">
+                {metric.value}
+              </dd>
+              <dt className="mt-2 text-xs font-medium tracking-wide text-muted-foreground">
+                {metric.label}
+              </dt>
+            </div>
+          ))}
+        </dl>
+
+        <div className="lg:border-l lg:border-border/80 lg:pl-10">
+          <div className="flex items-center justify-between gap-4">
+            <div className="eyebrow text-muted-foreground">{t("dashboard.trend")}</div>
+            <Clock3 className="h-4 w-4 text-muted-foreground/60" strokeWidth={1.5} />
+          </div>
+          <div
+            className="mt-4 flex h-20 items-end gap-1.5"
+            role="img"
+            aria-label={t("dashboard.trendHint", { count: total })}
+          >
+            {byMonth.map((item, index) => (
+              <span
+                key={`${item.label}-${index}`}
+                className="min-w-0 flex-1 rounded-t-full bg-primary transition-[height,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  height: item.count === 0 ? "2px" : `${Math.max((item.count / max) * 100, 10)}%`,
+                  opacity: item.count === 0 ? 0.14 : 0.38 + (index / Math.max(byMonth.length - 1, 1)) * 0.62,
+                }}
+                title={`${item.label}: ${item.count}`}
+              />
+            ))}
+          </div>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            {t("dashboard.trendHint", { count: total })}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DashboardEmpty() {
+  const { t } = useI18n();
+
+  return (
+    <section className="dashboard-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-hero-foreground">
+      <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-60" />
+      <div className="relative grid gap-10 p-7 sm:p-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-center lg:p-12">
+        <div>
+          <div className="eyebrow flex items-center gap-2 text-hero-muted">
+            <PlaneTakeoff className="h-4 w-4" />
+            {t("app.tagline")}
+          </div>
+          <h2 className="mt-5 max-w-3xl font-display text-[clamp(2.7rem,5.4vw,5.4rem)] font-medium leading-[0.98] tracking-[-0.06em]">
+            {t("dashboard.empty")}
+          </h2>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
+            {t("dashboard.emptyHint")}
+          </p>
+          <Link
+            href="/flights/new"
+            className="group mt-8 inline-flex items-center gap-3 rounded-full bg-hero-foreground px-5 py-3 text-sm font-semibold text-hero transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
+          >
+            <Plane className="h-4 w-4" />
+            {t("flights.add")}
+            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+          </Link>
+        </div>
+
+        <div className="relative hidden h-60 items-center justify-center lg:flex">
+          <div aria-hidden className="absolute h-52 w-52 rounded-full border border-white/10" />
+          <div aria-hidden className="absolute h-40 w-40 rounded-full border border-dashed border-white/15" />
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-white/[0.06]">
+            <PlaneTakeoff className="h-10 w-10" strokeWidth={1.2} />
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -210,132 +425,93 @@ export default function DashboardPage() {
   const name = user?.display_name ?? user?.username ?? "";
   const stats = data?.stats;
   const hasRecords = (stats?.journeys ?? 0) + (stats?.hotels ?? 0) > 0;
-
-  const countMetrics = [
-    { label: t("dashboard.stats.countries"), value: stats?.countries ?? 0 },
-    { label: t("dashboard.stats.cities"), value: stats?.cities ?? 0 },
-    { label: t("dashboard.stats.journeys"), value: stats?.journeys ?? 0 },
-    { label: t("dashboard.stats.hotels"), value: stats?.hotels ?? 0 },
-  ];
+  const period = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long" }).format(
+    new Date(),
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={name ? t("dashboard.greeting", { name }) : t("dashboard.title")}
-        subtitle={t("app.tagline")}
-        actions={<Link href="/records"><Button variant="outline" size="sm"><ArrowRight className="h-4 w-4" />{t("nav.records")}</Button></Link>}
-      />
+    <div className="flex flex-col gap-8 pb-4 md:gap-10">
+      <header className="flex animate-fade-in-up flex-col gap-6 pb-1 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <div className="eyebrow text-muted-foreground">{period}</div>
+          <h1 className="mt-4 max-w-4xl font-display text-[clamp(2.8rem,5.8vw,5.6rem)] font-medium leading-[0.94] tracking-[-0.06em] text-foreground">
+            {name ? t("dashboard.greeting", { name }) : t("dashboard.title")}
+          </h1>
+          <p className="mt-4 max-w-[56ch] text-sm leading-6 text-muted-foreground md:text-base">
+            {t("app.tagline")}
+          </p>
+        </div>
+        <Link href="/records" className="w-fit shrink-0">
+          <Button variant="outline">
+            {t("nav.records")}
+            <ArrowUpRight className="h-4 w-4" />
+          </Button>
+        </Link>
+      </header>
 
       {isLoading ? (
-        <div className="flex flex-col gap-6">
-          <Skeleton className="h-44 w-full rounded-2xl" />
-          <Skeleton className="h-24 w-full rounded-2xl" />
-          <Skeleton className="h-64 w-full rounded-2xl" />
+        <div className="flex flex-col gap-8">
+          <Skeleton className="h-[430px] w-full rounded-[2rem]" />
+          <Skeleton className="h-52 w-full rounded-2xl" />
+          <Skeleton className="h-72 w-full rounded-2xl" />
         </div>
       ) : null}
 
-      {isError ? <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-card p-5"><span className="text-sm text-danger">{t("common.error")}</span><Button variant="outline" onClick={() => void refetch()}>{t("common.retry")}</Button></div> : null}
-
-      {!isLoading && !isError && !hasRecords ? (
-        <EmptyState
-          icon={PlaneTakeoff}
-          title={t("dashboard.empty")}
-          hint={t("dashboard.emptyHint")}
-          action={
-            <Link href="/flights/new">
-              <Button>
-                <Plane className="h-4 w-4" />
-                {t("flights.add")}
-              </Button>
-            </Link>
-          }
-        />
+      {isError ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-card p-5"
+        >
+          <span className="text-sm text-danger">{t("common.error")}</span>
+          <Button variant="outline" onClick={() => void refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
       ) : null}
 
-      {!isLoading && !isError && hasRecords ? (
+      {!isLoading && !isError && !hasRecords ? <DashboardEmpty /> : null}
+
+      {!isLoading && !isError && hasRecords && data && stats ? (
         <>
-          {data?.upcoming ? (
-            <UpcomingTicket record={data.upcoming} />
-          ) : (
-            <Card className="animate-fade-in-up border-dashed bg-transparent shadow-none">
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-                <div>
-                  <div className="font-display text-base font-semibold">
-                    {t("dashboard.noUpcoming")}
-                  </div>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {t("dashboard.noUpcomingHint")}
-                  </p>
-                </div>
-                <Link href="/flights/new">
-                  <Button variant="outline" size="sm">
-                    <Plane className="h-4 w-4" />
-                    {t("flights.add")}
+          {data.upcoming ? <UpcomingHero record={data.upcoming} /> : <NoUpcomingHero />}
+
+          <FootprintBand stats={stats} byMonth={data.by_month} />
+
+          <section className="animate-fade-in-up">
+            <div className="flex flex-col gap-4 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="eyebrow text-muted-foreground">{t("nav.records")}</div>
+                <h2 className="mt-2 font-display text-3xl font-medium tracking-[-0.045em] text-foreground md:text-4xl">
+                  {t("dashboard.recent")}
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">{t("dashboard.recentHint")}</p>
+              </div>
+              <div className="flex items-center gap-1">
+                <Link href="/trips">
+                  <Button variant="ghost" size="sm">
+                    <Backpack className="h-4 w-4" />
+                    {t("nav.trips")}
                   </Button>
                 </Link>
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Link href="/records" className="flex items-center justify-between rounded-xl border border-border bg-card p-5 text-sm font-medium hover:border-primary/40"><span className="flex items-center gap-3"><Plane className="h-5 w-5 text-primary" />{t("nav.records")}</span><ArrowRight className="h-4 w-4 text-muted-foreground" /></Link>
-            <Link href="/trips" className="flex items-center justify-between rounded-xl border border-border bg-card p-5 text-sm font-medium hover:border-primary/40"><span className="flex items-center gap-3"><Backpack className="h-5 w-5 text-primary" />{t("nav.trips")}</span><ArrowRight className="h-4 w-4 text-muted-foreground" /></Link>
-          </div>
-
-          {/* Footprint — analysis and trends live on the statistics page.
-              Distance is the marquee metric; the four counts sit in a 2×2 grid
-              beside it so neither breakpoint leaves an empty cell. */}
-          <Card className="animate-fade-in-up" style={{ animationDelay: "120ms" }}>
-            <CardContent className="p-0">
-              <div className="grid gap-px bg-border sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
-                <div className="flex flex-col justify-center gap-1.5 bg-card p-5">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-display text-3xl font-semibold tracking-tight tabular-nums text-foreground sm:text-4xl">
-                      {Math.round(stats?.distance_km ?? 0).toLocaleString(locale)}
-                    </span>
-                    <span className="text-sm font-medium text-muted-foreground">
-                      {t("stats.km")}
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {t("dashboard.stats.distance")}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-px bg-border">
-                  {countMetrics.map((metric) => (
-                    <div key={metric.label} className="bg-card p-4">
-                      <Stat label={metric.label} value={metric.value} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div>
-            <Card className="animate-fade-in-up">
-              <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>{t("dashboard.recent")}</CardTitle>
                 <Link href="/records">
                   <Button variant="ghost" size="sm">
                     {t("dashboard.viewAll")}
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowUpRight className="h-4 w-4" />
                   </Button>
                 </Link>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-1">
-                {data && data.recent.length > 0 ? (
-                  data.recent.map((record, index) => (
-                    <RecordRow key={record.id} record={record} delay={360 + index * 40} />
-                  ))
-                ) : (
-                  <p className="py-4 text-center text-sm text-muted-foreground">
-                    {t("dashboard.recentEmpty")}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </div>
+
+            <div>
+              {data.recent.length > 0 ? (
+                data.recent.map((record) => <RecordRow key={record.id} record={record} />)
+              ) : (
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  {t("dashboard.recentEmpty")}
+                </p>
+              )}
+            </div>
+          </section>
         </>
       ) : null}
     </div>

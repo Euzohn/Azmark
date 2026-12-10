@@ -1,7 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Backpack, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Backpack,
+  CalendarDays,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -9,7 +16,6 @@ import { Suspense, useEffect, useState } from "react";
 import { TripStatusBadge } from "@/components/status-badge";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fab } from "@/components/ui/fab";
@@ -20,6 +26,7 @@ import { LIST_PAGE_SIZE, parsePage } from "@/lib/pagination";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
 import type { Trip } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) return "";
@@ -34,8 +41,201 @@ function formatDate(value: string | null, locale: string): string {
       });
 }
 
-function TripsContent() {
+function tripDateParts(value: string | null, locale: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    day: date.toLocaleDateString(locale, { day: "2-digit", timeZone: "UTC" }),
+    month: date.toLocaleDateString(locale, { month: "short", timeZone: "UTC" }),
+    monthLong: date.toLocaleDateString(locale, { month: "long", timeZone: "UTC" }),
+    year: date.toLocaleDateString(locale, { year: "numeric", timeZone: "UTC" }),
+  };
+}
+
+function TripCard({
+  trip,
+  featured,
+  onDelete,
+}: {
+  trip: Trip;
+  featured: boolean;
+  onDelete: () => void;
+}) {
   const { t, locale } = useI18n();
+  const start = formatDate(trip.start_date, locale);
+  const end = formatDate(trip.end_date, locale);
+  const dates = start && end ? t("trips.dates", { start, end }) : start || end;
+  const coverDate = tripDateParts(trip.start_date ?? trip.created_at, locale);
+
+  return (
+    <article
+      className={cn(
+        "group relative min-w-0 overflow-hidden",
+        featured
+          ? "dashboard-hero rounded-[2rem] text-hero-foreground lg:col-span-2"
+          : "surface-card rounded-[1.65rem] border border-border/80 bg-card text-card-foreground",
+      )}
+    >
+      <div
+        aria-hidden
+        className={cn(
+          "dashboard-atlas-grid absolute inset-0",
+          featured ? "opacity-60" : "opacity-25 mix-blend-multiply dark:mix-blend-screen",
+        )}
+      />
+
+      <div
+        className={cn(
+          "relative grid min-h-[23rem]",
+          featured && "lg:min-h-[30rem] lg:grid-cols-[minmax(0,1fr)_20rem]",
+        )}
+      >
+        <div className={cn("flex min-w-0 flex-col p-6 sm:p-8", featured && "lg:p-10")}>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div
+                className={cn(
+                  "eyebrow flex items-center gap-2",
+                  featured ? "text-hero-muted" : "text-muted-foreground",
+                )}
+              >
+                <Backpack className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {coverDate?.year ?? t("nav.trips")}
+              </div>
+              <Link href={`/trips/${trip.id}`} className="mt-3 block">
+                <h2
+                  className={cn(
+                    "line-clamp-2 font-display font-medium leading-[1.03] tracking-[-0.045em] transition-opacity hover:opacity-75",
+                    featured
+                      ? "text-[clamp(2.2rem,4.3vw,4.6rem)]"
+                      : "text-[clamp(1.85rem,3vw,2.8rem)]",
+                  )}
+                >
+                  {trip.name || "—"}
+                </h2>
+              </Link>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <TripStatusBadge status={trip.status} />
+              <button
+                type="button"
+                onClick={onDelete}
+                aria-label={t("common.delete")}
+                className={cn(
+                  "flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors",
+                  featured
+                    ? "text-hero-muted hover:bg-white/10 hover:text-hero-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <Link href={`/trips/${trip.id}`} className="group/route mt-8 block min-w-0">
+            <div
+              className={cn(
+                "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 font-display font-medium leading-[1] tracking-[-0.045em]",
+                featured
+                  ? "text-[clamp(2rem,4.4vw,4.2rem)]"
+                  : "text-[clamp(1.65rem,2.8vw,2.5rem)]",
+              )}
+            >
+              <span className="max-w-full break-words">{trip.origin || "—"}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "relative flex h-7 w-11 shrink-0 items-center justify-center",
+                  featured ? "text-hero-foreground/60" : "text-primary/65",
+                )}
+              >
+                <span className="absolute inset-x-0 top-1/2 h-px bg-current" />
+                <ArrowRight
+                  className="relative h-5 w-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/route:translate-x-1.5"
+                  strokeWidth={1.5}
+                />
+              </span>
+              <span className="max-w-full break-words">{trip.destination || "—"}</span>
+            </div>
+          </Link>
+
+          {trip.description ? (
+            <p
+              className={cn(
+                "mt-6 line-clamp-2 max-w-2xl text-sm leading-6",
+                featured ? "text-hero-muted" : "text-muted-foreground",
+              )}
+            >
+              {trip.description}
+            </p>
+          ) : null}
+
+          <div
+            className={cn(
+              "mt-auto flex flex-wrap items-end justify-between gap-4 border-t pt-6",
+              featured ? "border-hero-border" : "border-border/75",
+            )}
+          >
+            <div
+              className={cn(
+                "flex items-center gap-2 text-xs font-medium",
+                featured ? "text-hero-muted" : "text-muted-foreground",
+              )}
+            >
+              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+              <span>{dates || "—"}</span>
+            </div>
+
+            <Link
+              href={`/trips/${trip.id}`}
+              className={cn(
+                "group/open inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5",
+                featured
+                  ? "border border-hero-border bg-white/[0.06] text-hero-foreground hover:bg-white/[0.1]"
+                  : "border border-border bg-background/60 text-foreground hover:bg-muted",
+              )}
+            >
+              {t("common.viewAll")}
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover/open:-translate-y-0.5 group-hover/open:translate-x-0.5" />
+            </Link>
+          </div>
+        </div>
+
+        {featured ? (
+          <div className="relative hidden items-center justify-center overflow-hidden border-l border-hero-border lg:flex">
+            <div aria-hidden className="absolute h-64 w-64 rounded-full border border-white/10" />
+            <div
+              aria-hidden
+              className="absolute h-48 w-48 rounded-full border border-dashed border-white/15"
+            />
+            <div className="relative text-center">
+              <div className="eyebrow text-hero-muted">{coverDate?.monthLong}</div>
+              <div className="mt-3 font-display text-[8rem] font-medium leading-[0.72] tracking-[-0.075em] tabular-nums">
+                {coverDate?.day ?? "—"}
+              </div>
+              <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-muted">
+                {coverDate?.year}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute right-5 top-20 font-display text-[7rem] font-medium leading-none tracking-[-0.08em] text-foreground/[0.035]"
+          >
+            {coverDate?.year}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function TripsContent() {
+  const { t } = useI18n();
   usePageTitle(t("nav.trips"));
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -67,7 +267,7 @@ function TripsContent() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("trips.title")}
         subtitle={data ? t("trips.total", { count: data.total }) : undefined}
@@ -81,17 +281,23 @@ function TripsContent() {
         }
       />
 
-      {isError ? <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-card p-5"><span className="text-sm text-danger">{t("common.error")}</span><Button variant="outline" onClick={() => void refetch()}>{t("common.retry")}</Button></div> : null}
+      {isError ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-card p-5"
+        >
+          <span className="text-sm text-danger">{t("common.error")}</span>
+          <Button variant="outline" onClick={() => void refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      ) : null}
 
       {isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-[30rem] w-full rounded-[2rem] lg:col-span-2" />
           {Array.from({ length: 4 }, (_, index) => (
-            <Card key={index}>
-              <CardContent className="flex flex-col gap-3 p-5">
-                <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="h-3 w-2/3" />
-              </CardContent>
-            </Card>
+            <Skeleton key={index} className="h-[23rem] w-full rounded-[1.65rem]" />
           ))}
         </div>
       ) : null}
@@ -112,70 +318,19 @@ function TripsContent() {
         />
       ) : null}
 
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-3 md:grid-cols-2">
-          {data?.items.map((trip) => {
-            const start = formatDate(trip.start_date, locale);
-            const end = formatDate(trip.end_date, locale);
-            const dates = start && end ? t("trips.dates", { start, end }) : null;
-            return (
-              <Card key={trip.id} interactive className="overflow-hidden">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <Link
-                      href={`/trips/${trip.id}`}
-                      className="flex min-w-0 flex-1 items-start gap-3"
-                    >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-primary">
-                        <Backpack className="h-5 w-5" strokeWidth={1.75} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="truncate font-display text-lg font-semibold tracking-tight">
-                          {trip.name || "—"}
-                        </div>
-                        {(trip.origin || trip.destination) && (
-                          <div className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-                            {trip.origin}
-                            {trip.origin && trip.destination ? (
-                              <ArrowRight
-                                className="h-3.5 w-3.5 text-primary"
-                                strokeWidth={2.25}
-                              />
-                            ) : null}
-                            {trip.destination}
-                          </div>
-                        )}
-                      </div>
-                    </Link>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <TripStatusBadge status={trip.status} />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          remove.reset();
-                          setPendingDelete(trip);
-                        }}
-                        aria-label={t("common.delete")}
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </div>
-                  {trip.description ? (
-                    <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
-                      {trip.description}
-                    </p>
-                  ) : null}
-                  {dates ? (
-                    <p className="mt-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      {dates}
-                    </p>
-                  ) : null}
-                </CardContent>
-              </Card>
-            );
-          })}
+      <div className="flex flex-col gap-5">
+        <div className="grid gap-4 lg:grid-cols-2">
+          {data?.items.map((trip, index) => (
+            <TripCard
+              key={trip.id}
+              trip={trip}
+              featured={index === 0}
+              onDelete={() => {
+                remove.reset();
+                setPendingDelete(trip);
+              }}
+            />
+          ))}
         </div>
         {data ? (
           <Pagination
@@ -188,10 +343,38 @@ function TripsContent() {
         ) : null}
       </div>
 
-      <Dialog open={pendingDelete !== null} onClose={() => { if (!remove.isPending) setPendingDelete(null); }} title={t("common.confirmDelete")} variant="responsive">
+      <Dialog
+        open={pendingDelete !== null}
+        onClose={() => {
+          if (!remove.isPending) setPendingDelete(null);
+        }}
+        title={t("common.confirmDelete")}
+        variant="responsive"
+      >
         <p className="text-sm text-muted-foreground">{t("trips.deleteConfirm")}</p>
-        {remove.isError ? <p role="alert" className="mt-3 text-sm text-danger">{t("common.error")}</p> : null}
-        <div className="mt-6 flex justify-end gap-3"><Button variant="outline" disabled={remove.isPending} onClick={() => setPendingDelete(null)}>{t("common.cancel")}</Button><Button variant="danger" disabled={remove.isPending} onClick={() => { if (pendingDelete) remove.mutate(pendingDelete.id); }}>{t(remove.isPending ? "common.loading" : "common.delete")}</Button></div>
+        {remove.isError ? (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            {t("common.error")}
+          </p>
+        ) : null}
+        <div className="mt-6 flex justify-end gap-3">
+          <Button
+            variant="outline"
+            disabled={remove.isPending}
+            onClick={() => setPendingDelete(null)}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (pendingDelete) remove.mutate(pendingDelete.id);
+            }}
+          >
+            {t(remove.isPending ? "common.loading" : "common.delete")}
+          </Button>
+        </div>
       </Dialog>
 
       <Fab label={t("trips.add")} href="/trips/new">
@@ -206,10 +389,11 @@ export default function TripsPage() {
     <Suspense
       fallback={
         <div className="flex flex-col gap-5">
-          <Skeleton className="h-10 w-56" />
-          <div className="grid gap-3 md:grid-cols-2">
+          <Skeleton className="h-16 w-56" />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Skeleton className="h-[30rem] w-full rounded-[2rem] lg:col-span-2" />
             {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-28 w-full rounded-xl" />
+              <Skeleton key={index} className="h-[23rem] w-full rounded-[1.65rem]" />
             ))}
           </div>
         </div>

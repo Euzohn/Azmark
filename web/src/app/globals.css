@@ -11,16 +11,16 @@
 :root {
   color-scheme: light;
 
-  --background: #f6f7f8;
-  --foreground: #20252b;
+  --background: #f4f1e9;
+  --foreground: #1d2420;
 
-  --card: #ffffff;
-  --card-foreground: #20252b;
+  --card: #fbfaf6;
+  --card-foreground: #1d2420;
 
-  --muted: #eef0f2;
-  --muted-foreground: #626b76;
+  --muted: #ebe7de;
+  --muted-foreground: #68706b;
 
-  --border: #dde2e7;
+  --border: #ddd7ca;
 
   --primary: #245b64;
   --primary-foreground: #ffffff;
@@ -40,6 +40,12 @@
   --warning-foreground: #fbf6ef;
 
   --ring: #245b64;
+
+  /* Deep editorial surface used by the dashboard cover and branded interludes. */
+  --hero: #182622;
+  --hero-foreground: #f3efe6;
+  --hero-muted: #b8c2bc;
+  --hero-border: color-mix(in srgb, var(--hero-foreground) 14%, transparent);
 
   /* Transport-mode hues, shared with the map layers (flights / rail / other). */
   --mode-flight: #245b64;
@@ -79,16 +85,16 @@
 .dark {
   color-scheme: dark;
 
-  --background: #12161b;
-  --foreground: #e8edf2;
+  --background: #101512;
+  --foreground: #edf0e9;
 
-  --card: #1a2027;
-  --card-foreground: #e8edf2;
+  --card: #181f1a;
+  --card-foreground: #edf0e9;
 
-  --muted: #232b34;
-  --muted-foreground: #a2adba;
+  --muted: #232b25;
+  --muted-foreground: #a7b0a8;
 
-  --border: #303a46;
+  --border: #343d35;
 
   --danger: #e0836f;
   --danger-foreground: #2a1410;
@@ -98,6 +104,11 @@
 
   --warning: #d9ad62;
   --warning-foreground: #2a1f0c;
+
+  --hero: #18231f;
+  --hero-foreground: #f2eee4;
+  --hero-muted: #b4beb7;
+  --hero-border: color-mix(in srgb, var(--hero-foreground) 14%, transparent);
 
   --mode-other: #7aa2f7;
   --map-place: #7aa2f7;
@@ -162,11 +173,15 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-ring: var(--ring);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-border: var(--hero-border);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-display: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
-    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: var(--font-playfair), "Noto Serif CJK SC", "Source Han Serif SC",
+    "Songti SC", "STSong", Georgia, serif;
 }
 
 ::selection {
@@ -231,8 +246,110 @@ html {
 }
 
 body {
-  background: var(--background);
+  min-height: 100dvh;
+  background:
+    radial-gradient(
+      56rem 32rem at 88% -12%,
+      color-mix(in srgb, var(--primary) 7%, transparent),
+      transparent 64%
+    ),
+    var(--background);
   color: var(--foreground);
+}
+
+/* A barely perceptible paper grain keeps large neutral fields from reading as flat UI. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.022;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.8'/%3E%3C/svg%3E");
+}
+
+.dark body::after {
+  opacity: 0.038;
+  mix-blend-mode: soft-light;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.surface-card {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 72%, transparent),
+    0 28px 64px -52px color-mix(in srgb, var(--foreground) 34%, transparent);
+}
+
+.dark .surface-card {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 5%, transparent),
+    0 28px 64px -52px rgba(0, 0, 0, 0.72);
+}
+
+.dashboard-hero {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      44rem 30rem at 87% -12%,
+      color-mix(in srgb, var(--primary) 36%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      132deg,
+      var(--hero) 0%,
+      color-mix(in srgb, var(--hero) 88%, var(--primary-deep)) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
+    0 42px 100px -66px color-mix(in srgb, var(--primary-deep) 70%, transparent);
+}
+
+.dashboard-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.08;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.map-vignette {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--background) 28%, transparent),
+    transparent 24%,
+    transparent 72%,
+    color-mix(in srgb, var(--background) 24%, transparent)
+  );
+}
+
+.dashboard-atlas-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--hero-foreground) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--hero-foreground) 8%, transparent) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse at center, black 16%, transparent 76%);
 }
 
 /* Solid fallbacks for translucent app chrome when transparency is reduced. */
@@ -270,7 +387,17 @@ body {
 
 /* Subtle ambient glow — evokes a night-sky / aurora feel */
 .bg-glow {
-  background-image: none;
+  background-image:
+    radial-gradient(
+      38rem 28rem at 50% -8%,
+      color-mix(in srgb, var(--primary) 13%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      28rem 22rem at 108% 100%,
+      color-mix(in srgb, var(--mode-train) 7%, transparent),
+      transparent 72%
+    );
 }
 
 /*
@@ -463,7 +590,7 @@ body {
 }
 
 .animate-fade-in-up {
-  animation: fade-in 0.15s ease-out both;
+  animation: fade-in-up 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes scale-in {

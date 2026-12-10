@@ -45,15 +45,15 @@ export function PageHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           {eyebrow ? (
-            <div className="mb-2 text-[11px] font-medium tracking-[0.16em] text-muted-foreground">
-              {eyebrow}
-            </div>
+            <div className="eyebrow mb-3 text-muted-foreground">{eyebrow}</div>
           ) : null}
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+          <h1 className="max-w-4xl font-display text-[clamp(2.15rem,4vw,3.75rem)] font-medium leading-[1.04] tracking-[-0.045em] text-foreground">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-1.5 max-w-prose text-sm text-muted-foreground">{subtitle}</p>
+            <p className="mt-3 max-w-[62ch] text-sm leading-6 text-muted-foreground md:text-base">
+              {subtitle}
+            </p>
           ) : null}
         </div>
         {actions ? (

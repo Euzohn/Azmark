@@ -434,31 +434,33 @@ function PhotosContent() {
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {data.items.map((photo) => {
-            const day = formatDay(photo.captured_at, locale);
-            return (
-              <Link
-                key={photo.id}
-                href={`/photos/${photo.id}?from=${encodeURIComponent(fromHref)}`}
-                onClick={() => saveScroll(fromHref)}
-                className="group flex min-w-0 flex-col gap-2 focus-visible:outline-none"
-              >
-                <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
-                  <PhotoImage
-                    id={photo.id}
-                    alt={photo.filename}
-                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                  />
-                  {day ? (
-                    <span className="absolute bottom-2 left-2 rounded bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">
-                      {day}
-                    </span>
-                  ) : null}
-                </div>
-                <span className="truncate text-xs text-muted-foreground">{photo.filename}</span>
-              </Link>
-            );
+          <div className="columns-2 gap-3 md:columns-3 xl:columns-4">
+            {data.items.map((photo, index) => {
+              const day = formatDay(photo.captured_at, locale);
+              return (
+                <Link
+                  key={photo.id}
+                  href={`/photos/${photo.id}?from=${encodeURIComponent(fromHref)}`}
+                  onClick={() => saveScroll(fromHref)}
+                  className="group mb-3 block break-inside-avoid overflow-hidden rounded-[1.25rem] border border-border/70 bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <div className="relative overflow-hidden">
+                    <PhotoImage
+                      id={photo.id}
+                      alt={photo.filename}
+                      eager={index < 4}
+                      className="min-h-52 w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.025]"
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent p-3 pt-10">
+                      {day ? (
+                        <span className="inline-flex rounded-full bg-black/35 px-2.5 py-1 text-[10px] font-medium tracking-wide text-white backdrop-blur-md">
+                          {day}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </Link>
+              );
             })}
           </div>
           <Pagination
