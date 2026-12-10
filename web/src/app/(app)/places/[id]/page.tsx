@@ -1,7 +1,15 @@
 "use client";
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Backpack, CalendarDays, MapPin, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import {
+  Backpack,
+  CalendarDays,
+  CalendarPlus,
+  MapPin,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -198,18 +206,45 @@ function PlaceDetail() {
           <PlaceActivityHistory placeId={data.id} selectedTripId={tripId} />
 
           <Card>
-            <CardContent className="flex flex-col gap-3 p-5">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                {t("places.addToTrip")}
-              </h2>
-              <p className="text-xs text-muted-foreground">{t("places.addToTripHint")}</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <TripCombobox
-                  value={tripId}
-                  onChange={setTripId}
-                  noneLabel={t("places.selectTrip")}
-                />
-                <div className="grid grid-cols-2 gap-3">
+            <CardContent className="flex flex-col gap-4 p-5">
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  {t("places.scheduleToTrip")}
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("places.scheduleToTripHint")}
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <TripCombobox
+                    value={tripId}
+                    onChange={setTripId}
+                    noneLabel={t("places.selectTrip")}
+                  />
+                </div>
+                <Button
+                  disabled={!tripId}
+                  onClick={() =>
+                    router.push(
+                      `/activities/new?place_id=${encodeURIComponent(
+                        data.id,
+                      )}&trip_id=${encodeURIComponent(tripId)}`,
+                    )
+                  }
+                >
+                  <CalendarPlus className="h-4 w-4" />
+                  {t("places.createActivity")}
+                </Button>
+              </div>
+              {existingVisits && existingVisits.total > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("places.existingVisits", { count: existingVisits.total })}
+                </p>
+              ) : null}
+              <div className="flex flex-col gap-3 border-t border-border pt-4">
+                <p className="text-xs text-muted-foreground">{t("places.quickVisitHint")}</p>
+                <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <label className="flex flex-col gap-1">
                     <span className="text-xs text-muted-foreground">{t("places.visitStart")}</span>
                     <DateTimeLocalInput
@@ -224,27 +259,21 @@ function PlaceDetail() {
                       onChange={(e) => setVisitEnd(e.target.value)}
                     />
                   </label>
+                  <Button
+                    variant="outline"
+                    disabled={!tripId || addToTrip.isPending}
+                    onClick={() => {
+                      setTripMessage(null);
+                      addToTrip.mutate();
+                    }}
+                  >
+                    {addToTrip.isPending
+                      ? t("common.loading")
+                      : existingVisits && existingVisits.total > 0
+                        ? t("places.addAnotherVisit")
+                        : t("places.quickVisit")}
+                  </Button>
                 </div>
-              </div>
-              {existingVisits && existingVisits.total > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("places.existingVisits", { count: existingVisits.total })}
-                </p>
-              ) : null}
-              <div className="flex items-center gap-3">
-                <Button
-                  disabled={!tripId || addToTrip.isPending}
-                  onClick={() => {
-                    setTripMessage(null);
-                    addToTrip.mutate();
-                  }}
-                >
-                  {addToTrip.isPending
-                    ? t("common.loading")
-                    : existingVisits && existingVisits.total > 0
-                      ? t("places.addAnotherVisit")
-                      : t("places.addToTrip")}
-                </Button>
                 {tripMessage ? (
                   <span role="status" className="text-sm text-muted-foreground">
                     {tripMessage}

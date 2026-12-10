@@ -32,8 +32,17 @@ const TYPES: ActivityType[] = [
   "other",
 ];
 
+/** Prefill for a new activity, e.g. when scheduled from a place. */
+export interface ActivityDefaults {
+  name?: string;
+  type?: ActivityType;
+  trip_id?: string;
+  place_id?: string;
+}
+
 interface ActivityFormProps {
   initial?: Activity;
+  defaults?: ActivityDefaults;
   submitting?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onCancel?: () => void;
@@ -52,12 +61,12 @@ interface FormState {
   notes: string;
 }
 
-function toForm(activity?: Activity): FormState {
+function toForm(activity?: Activity, defaults?: ActivityDefaults): FormState {
   return {
-    name: activity?.name ?? "",
-    type: activity?.type ?? "sightseeing",
-    trip_id: activity?.trip_id ?? "",
-    place_id: activity?.place_id ?? "",
+    name: activity?.name ?? defaults?.name ?? "",
+    type: activity?.type ?? defaults?.type ?? "sightseeing",
+    trip_id: activity?.trip_id ?? defaults?.trip_id ?? "",
+    place_id: activity?.place_id ?? defaults?.place_id ?? "",
     start_at: toLocalInput(activity?.start_at),
     end_at: toLocalInput(activity?.end_at),
     price: activity?.price ?? "",
@@ -98,13 +107,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function ActivityForm({
   initial,
+  defaults,
   submitting,
   onDirtyChange,
   onCancel,
   onSubmit,
 }: ActivityFormProps) {
   const { t } = useI18n();
-  const [form, setForm] = useState<FormState>(() => toForm(initial));
+  const [form, setForm] = useState<FormState>(() => toForm(initial, defaults));
   const [windowError, setWindowError] = useState(false);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
