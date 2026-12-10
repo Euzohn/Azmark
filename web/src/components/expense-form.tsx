@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { TripCombobox } from "@/components/trip-combobox";
-import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/form-actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DateInput, DateTimeLocalInput } from "@/components/ui/date-input";
@@ -238,8 +238,8 @@ export function ExpenseForm({
 
   return (
     <form onSubmit={submit}>
-      <Card>
-        <CardContent className="grid gap-4 p-5 sm:grid-cols-2">
+      <Card className="rounded-[1.5rem]">
+        <CardContent className="grid gap-4 p-5 md:p-6 sm:grid-cols-2">
           <Field label={t("expenses.category")}>
             <Select
               value={form.category}
@@ -371,16 +371,7 @@ export function ExpenseForm({
           </Field>
         </CardContent>
       </Card>
-      <div className="mt-4 flex justify-end gap-3">
-        {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-        ) : null}
-        <Button type="submit" disabled={submitting || sourceIncomplete}>
-          {submitting ? t("common.loading") : t("common.save")}
-        </Button>
-      </div>
+      <FormActions onCancel={onCancel} submitting={submitting} disabled={sourceIncomplete} />
     </form>
   );
 }

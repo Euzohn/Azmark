@@ -13,12 +13,14 @@ import { PageHeader } from "@/components/page-header";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EntityDetailHero } from "@/components/entity-detail";
+import { DetailField, DetailSection } from "@/components/transport-detail";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { notifySaved } from "@/lib/status-toast";
-import { useI18n, type TranslationKey } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import type { Activity, ActivityInput } from "@/lib/types";
 
 function formatDateTime(value: string | null, locale: string): string {
@@ -112,36 +114,26 @@ function ActivityDetail() {
   }
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const detailActions = (
+    <>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "activities.edit" : "activities.detail")}
-        backHref="/activities"
-        backLabel={t("common.back")}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("activities.edit")} backHref="/activities" /> : null}
 
       {editing ? (
         <>
@@ -160,18 +152,25 @@ function ActivityDetail() {
         </>
       ) : (
         <>
-          <ActivitySummary activity={data} locale={locale} />
+          <ActivitySummary
+            activity={data}
+            locale={locale}
+            backHref="/activities"
+            actions={detailActions}
+          />
           {place ? (
             <Link
               href={`/places/${place.id}`}
-              className="flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 transition-colors hover:bg-muted/50"
+              className="flex items-center gap-3 border-t border-border/80 py-5 transition-colors hover:text-primary"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <MapPin className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <div className="text-xs text-muted-foreground">{t("activities.place")}</div>
-                <div className="truncate text-sm font-medium">{place.name}</div>
+                <div className="eyebrow text-muted-foreground">{t("activities.place")}</div>
+                <div className="mt-1 truncate font-display text-xl font-medium tracking-[-0.02em]">
+                  {place.name}
+                </div>
               </div>
             </Link>
           ) : null}
@@ -182,7 +181,6 @@ function ActivityDetail() {
           <LinkedExpenses sourceType="activity" sourceId={data.id} />
         </>
       )}
-
       <Dialog
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
@@ -232,48 +230,80 @@ function ActivityDetail() {
   );
 }
 
-function ActivitySummary({ activity, locale }: { activity: Activity; locale: string }) {
+function ActivitySummary({
+  activity,
+  locale,
+  backHref,
+  actions,
+}: {
+  activity: Activity;
+  locale: string;
+  backHref: string;
+  actions?: React.ReactNode;
+}) {
   const { t } = useI18n();
-  const fields: [TranslationKey, string | null][] = [
-    ["activities.type", t(`activities.type.${activity.type}`)],
-    ["activities.startAt", formatDateTime(activity.start_at, locale)],
-    ["activities.endAt", formatDateTime(activity.end_at, locale)],
-    [
-      "activities.price",
-      activity.price ? `${activity.price} ${activity.currency ?? ""}`.trim() : null,
-    ],
-    ["activities.notes", activity.notes],
-  ];
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 md:px-7">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
-          </span>
-          <div className="min-w-0">
-            <div className="font-display text-lg font-semibold tracking-tight">
-              {activity.name}
+    <div className="flex flex-col gap-7">
+      <EntityDetailHero
+        backHref={backHref}
+        eyebrow={t("activities.detail")}
+        title={activity.name}
+        subtitle={formatDateTime(activity.start_at, locale)}
+        badge={<Badge variant="neutral">{t(`activities.type.${activity.type}`)}</Badge>}
+        icon={<CalendarDays className="h-4 w-4" strokeWidth={1.75} />}
+        sideLabel={t("activities.startAt")}
+        sideValue={formatDateTime(activity.start_at, locale)}
+        sideMeta={activity.end_at ? formatDateTime(activity.end_at, locale) : null}
+        actions={actions}
+      >
+        <div className="mt-auto grid gap-5 border-t border-hero-border pt-7 sm:grid-cols-2">
+          <div>
+            <div className="eyebrow text-hero-muted">{t("activities.startAt")}</div>
+            <div className="mt-2 text-sm font-medium text-hero-foreground">
+              {formatDateTime(activity.start_at, locale) || "—"}
             </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              {formatDateTime(activity.start_at, locale)}
+          </div>
+          <div>
+            <div className="eyebrow text-hero-muted">{t("activities.endAt")}</div>
+            <div className="mt-2 text-sm font-medium text-hero-foreground">
+              {formatDateTime(activity.end_at, locale) || "—"}
             </div>
           </div>
         </div>
-        <Badge variant="neutral">{t(`activities.type.${activity.type}`)}</Badge>
+      </EntityDetailHero>
+
+      <div className="grid gap-8 md:grid-cols-2">
+        <DetailSection title={t("activities.type")}>
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-6">
+            <DetailField
+              label={t("activities.type")}
+              value={t(`activities.type.${activity.type}`)}
+            />
+            <DetailField
+              label={t("activities.price")}
+              value={
+                activity.price ? `${activity.price} ${activity.currency ?? ""}`.trim() : null
+              }
+            />
+            <DetailField
+              label={t("activities.startAt")}
+              value={formatDateTime(activity.start_at, locale)}
+            />
+            <DetailField
+              label={t("activities.endAt")}
+              value={formatDateTime(activity.end_at, locale)}
+            />
+          </dl>
+        </DetailSection>
+
+        <DetailSection title={t("activities.notes")}>
+          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
+            {activity.notes || "—"}
+          </p>
+        </DetailSection>
       </div>
-      <dl className="grid gap-x-6 gap-y-3 px-5 py-5 sm:grid-cols-2 md:px-7">
-        {fields.map(([key, value]) => (
-          <div key={key} className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {t(key)}
-            </dt>
-            <dd className="text-sm text-foreground">{value || "—"}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    </div>
   );
 }
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { TripCombobox } from "@/components/trip-combobox";
-import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/form-actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -73,8 +73,8 @@ export function NoteForm({
 
   return (
     <form onSubmit={submit}>
-      <Card>
-        <CardContent className="grid gap-4 p-5">
+      <Card className="rounded-[1.5rem]">
+        <CardContent className="grid gap-4 p-5 md:p-6">
           <Field label={t("notes.noteTitle")}>
             <Input
               required
@@ -99,16 +99,7 @@ export function NoteForm({
           </Field>
         </CardContent>
       </Card>
-      <div className="mt-4 flex justify-end gap-3">
-        {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-        ) : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? t("common.loading") : t("common.save")}
-        </Button>
-      </div>
+      <FormActions onCancel={onCancel} submitting={submitting} />
     </form>
   );
 }

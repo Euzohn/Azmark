@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Image as ImageIcon, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -10,6 +10,8 @@ import { PhotoForm } from "@/components/photo-form";
 import { PhotoImage } from "@/components/photo-image";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Button } from "@/components/ui/button";
+import { EntityDetailHero } from "@/components/entity-detail";
+import { DetailField, DetailSection } from "@/components/transport-detail";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -125,36 +127,35 @@ function PhotoDetail() {
 
   const coordinates = formatCoordinates(data.latitude, data.longitude);
 
+  const detailActions = (
+    <>
+      <a
+        href={photoImageUrl(data.id, "full")}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-10 items-center gap-2 rounded-full border border-border/90 bg-card/75 px-4 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/75"
+      >
+        <ExternalLink className="h-4 w-4" />
+        {t("photos.openOriginal")}
+      </a>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "photos.edit" : "photos.detail")}
-        backHref={backHref}
-        backLabel={t("common.back")}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("photos.edit")} backHref={backHref} /> : null}
       {editing ? (
         <>
           {update.isError ? (
@@ -172,61 +173,51 @@ function PhotoDetail() {
         </>
       ) : (
         <>
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex min-h-[16rem] items-center justify-center bg-black/5 p-2 md:p-4">
+          <EntityDetailHero
+            backHref={backHref}
+            eyebrow={t("photos.detail")}
+            title={data.filename}
+            subtitle={t("photos.fileInfo", { type: data.mime_type, size: formatSize(data.size) })}
+            icon={<ImageIcon className="h-4 w-4" strokeWidth={1.75} />}
+            actions={detailActions}
+            sideLabel={t("photos.capturedAt")}
+            sideValue={
+              data.captured_at ? formatDateTime(data.captured_at, locale) : t("photos.noDate")
+            }
+            sideMeta={coordinates ?? t("photos.noLocation")}
+            media={
               <PhotoImage
                 id={data.id}
                 alt={data.filename}
                 variant="full"
                 eager
-                className="max-h-[70vh] w-full rounded-lg object-contain"
+                className="absolute inset-0 h-full w-full object-cover"
               />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 md:px-7">
-              <div className="min-w-0">
-                <div className="truncate font-display text-lg font-semibold tracking-tight">
-                  {data.filename}
-                </div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {t("photos.fileInfo", { type: data.mime_type, size: formatSize(data.size) })}
-                </div>
-              </div>
-              <a
-                href={photoImageUrl(data.id, "full")}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-              >
-                <ExternalLink className="h-4 w-4" />
-                {t("photos.openOriginal")}
-              </a>
-            </div>
-          </section>
+            }
+          />
 
-          <dl className="grid gap-4 rounded-xl border border-border bg-card p-5 sm:grid-cols-3 md:p-7">
-            <div className="min-w-0">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {t("photos.capturedAt")}
-              </dt>
-              <dd className="mt-1 text-sm">
-                {data.captured_at
-                  ? formatDateTime(data.captured_at, locale)
-                  : t("photos.noDate")}
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {t("photos.location")}
-              </dt>
-              <dd className="mt-1 text-sm">{coordinates ?? t("photos.noLocation")}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {t("photos.uploadedAt")}
-              </dt>
-              <dd className="mt-1 text-sm">{formatDateTime(data.created_at, locale)}</dd>
-            </div>
-          </dl>
+          <div className="grid gap-8 md:grid-cols-2">
+            <DetailSection title={t("photos.location")}>
+              <dl className="grid gap-5">
+                <DetailField
+                  label={t("photos.capturedAt")}
+                  value={
+                    data.captured_at
+                      ? formatDateTime(data.captured_at, locale)
+                      : t("photos.noDate")
+                  }
+                />
+                <DetailField
+                  label={t("photos.location")}
+                  value={coordinates ?? t("photos.noLocation")}
+                />
+                <DetailField
+                  label={t("photos.uploadedAt")}
+                  value={formatDateTime(data.created_at, locale)}
+                />
+              </dl>
+            </DetailSection>
+          </div>
 
           {data.trip_id ? (
             <TripLinkCard tripId={data.trip_id} label={t("photos.trip")} />

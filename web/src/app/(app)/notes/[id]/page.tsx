@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -9,6 +9,7 @@ import { NoteForm } from "@/components/note-form";
 import { PageHeader } from "@/components/page-header";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Button } from "@/components/ui/button";
+import { EntityDetailHero } from "@/components/entity-detail";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -109,36 +110,26 @@ function NoteDetail() {
   }
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const detailActions = (
+    <>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "notes.edit" : "notes.detail")}
-        backHref={backHref}
-        backLabel={t("common.back")}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("notes.edit")} backHref={backHref} /> : null}
       {editing ? (
         <>
           {update.isError ? (
@@ -156,19 +147,29 @@ function NoteDetail() {
         </>
       ) : (
         <>
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="border-b border-border px-5 py-4 md:px-7">
-              <div className="font-display text-lg font-semibold tracking-tight">
-                {data.title}
-              </div>
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {t("notes.updatedAt", { date: formatDateTime(data.updated_at, locale) })}
-              </div>
+          <EntityDetailHero
+            backHref={backHref}
+            eyebrow={t("notes.detail")}
+            title={data.title}
+            subtitle={t("notes.updatedAt", { date: formatDateTime(data.updated_at, locale) })}
+            icon={<StickyNote className="h-4 w-4" strokeWidth={1.75} />}
+            actions={detailActions}
+            sideLabel={t("notes.updatedAt", {
+              date: formatDateTime(data.updated_at, locale),
+            })}
+            sideValue={formatDateTime(data.updated_at, locale)}
+          >
+            <div className="mt-auto border-t border-hero-border pt-7">
+              <div className="eyebrow text-hero-muted">{t("notes.detail")}</div>
             </div>
-            <div className="whitespace-pre-wrap px-5 py-5 text-sm leading-relaxed text-foreground md:px-7">
+          </EntityDetailHero>
+
+          <article className="border-y border-border/80 py-8">
+            <p className="whitespace-pre-wrap break-words text-[15px] leading-8 text-foreground">
               {data.content || "—"}
-            </div>
-          </section>
+            </p>
+          </article>
+
           {data.trip_id ? (
             <TripLinkCard tripId={data.trip_id} label={t("notes.trip")} />
           ) : null}

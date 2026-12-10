@@ -19,7 +19,8 @@ import { PlaceForm } from "@/components/place-form";
 import { TripCombobox } from "@/components/trip-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { EntityDetailHero } from "@/components/entity-detail";
+import { DetailField, DetailSection } from "@/components/transport-detail";
 import { useConfirm } from "@/components/ui/confirm";
 import { DateTimeLocalInput } from "@/components/ui/date-input";
 import { Dialog } from "@/components/ui/dialog";
@@ -27,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatZonedDateTime, fromZonedInput } from "@/lib/datetime";
 import { notifySaved } from "@/lib/status-toast";
-import { useI18n, type TranslationKey } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import type { Place, PlaceInput } from "@/lib/types";
 import { uuid } from "@/lib/uuid";
 
@@ -160,36 +161,26 @@ function PlaceDetail() {
     router.push(`/activities/new?${params.toString()}`);
   };
 
+  const detailActions = (
+    <>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "places.edit" : "places.detail")}
-        backHref="/places"
-        backLabel={t("common.back")}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("places.edit")} backHref="/places" /> : null}
 
       {editing ? (
         <>
@@ -208,85 +199,82 @@ function PlaceDetail() {
         </>
       ) : (
         <>
-          <PlaceSummary place={data} />
+          <PlaceSummary place={data} backHref="/places" actions={detailActions} />
 
           <PlaceActivityHistory placeId={data.id} selectedTripId={tripId} />
 
-          <Card>
-            <CardContent className="flex flex-col gap-4 p-5">
-              <div>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  {t("places.scheduleToTrip")}
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("places.scheduleToTripHint")}
-                </p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+          <section className="border-t border-border/80 pt-6">
+            <div>
+              <h2 className="font-display text-2xl font-medium tracking-[-0.035em] text-foreground">
+                {t("places.scheduleToTrip")}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {t("places.scheduleToTripHint")}
+              </p>
+            </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{t("activities.trip")}</span>
+                <TripCombobox
+                  value={tripId}
+                  onChange={(value) => {
+                    setTripId(value);
+                    setTripMessage(null);
+                  }}
+                  noneLabel={t("places.selectTrip")}
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground">{t("activities.trip")}</span>
-                  <TripCombobox
-                    value={tripId}
-                    onChange={(value) => {
-                      setTripId(value);
-                      setTripMessage(null);
-                    }}
-                    noneLabel={t("places.selectTrip")}
+                  <span className="text-xs text-muted-foreground">{t("places.visitStart")}</span>
+                  <DateTimeLocalInput
+                    value={visitStart}
+                    onChange={(e) => setVisitStart(e.target.value)}
                   />
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">{t("places.visitStart")}</span>
-                    <DateTimeLocalInput
-                      value={visitStart}
-                      onChange={(e) => setVisitStart(e.target.value)}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">{t("places.visitEnd")}</span>
-                    <DateTimeLocalInput
-                      value={visitEnd}
-                      onChange={(e) => setVisitEnd(e.target.value)}
-                    />
-                  </label>
-                </div>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">{t("places.visitEnd")}</span>
+                  <DateTimeLocalInput
+                    value={visitEnd}
+                    onChange={(e) => setVisitEnd(e.target.value)}
+                  />
+                </label>
               </div>
-              {existingVisits && existingVisits.total > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("places.existingVisits", { count: existingVisits.total })}
-                </p>
+            </div>
+            {existingVisits && existingVisits.total > 0 ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {t("places.existingVisits", { count: existingVisits.total })}
+              </p>
+            ) : null}
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border/75 pt-5">
+              <Button disabled={!tripId} onClick={openActivityForm}>
+                <CalendarPlus className="h-4 w-4" />
+                {t("places.createActivity")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!tripId || addToTrip.isPending}
+                onClick={() => {
+                  setTripMessage(null);
+                  addToTrip.mutate();
+                }}
+              >
+                {addToTrip.isPending
+                  ? t("common.loading")
+                  : existingVisits && existingVisits.total > 0
+                    ? t("places.addAnotherVisit")
+                    : t("places.quickVisit")}
+              </Button>
+              {tripMessage ? (
+                <span role="status" className="text-sm text-muted-foreground">
+                  {tripMessage}
+                </span>
               ) : null}
-              <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-                <Button disabled={!tripId} onClick={openActivityForm}>
-                  <CalendarPlus className="h-4 w-4" />
-                  {t("places.createActivity")}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!tripId || addToTrip.isPending}
-                  onClick={() => {
-                    setTripMessage(null);
-                    addToTrip.mutate();
-                  }}
-                >
-                  {addToTrip.isPending
-                    ? t("common.loading")
-                    : existingVisits && existingVisits.total > 0
-                      ? t("places.addAnotherVisit")
-                      : t("places.quickVisit")}
-                </Button>
-                {tripMessage ? (
-                  <span role="status" className="text-sm text-muted-foreground">
-                    {tripMessage}
-                  </span>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted-foreground">{t("places.quickVisitHint")}</p>
-            </CardContent>
-          </Card>
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">{t("places.quickVisitHint")}</p>
+          </section>
         </>
       )}
-
       <Dialog
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
@@ -336,48 +324,66 @@ function PlaceDetail() {
   );
 }
 
-function PlaceSummary({ place }: { place: Place }) {
+function PlaceSummary({
+  place,
+  backHref,
+  actions,
+}: {
+  place: Place;
+  backHref: string;
+  actions?: React.ReactNode;
+}) {
   const { t } = useI18n();
   const location = [place.country, place.region, place.city, place.district]
     .filter(Boolean)
     .join(" · ");
   const coords =
     place.lat != null && place.lon != null ? `${place.lat}, ${place.lon}` : null;
-  const fields: [TranslationKey, string | null][] = [
-    ["places.type", t(`places.type.${place.type}`)],
-    ["places.localizedName", place.localized_name],
-    ["places.location", location || null],
-    ["places.lat", coords],
-    ["places.timezone", place.timezone],
-  ];
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 md:px-7">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <MapPin className="h-4 w-4" strokeWidth={1.75} />
-          </span>
-          <div className="min-w-0">
-            <div className="font-display text-lg font-semibold tracking-tight">{place.name}</div>
-            {place.localized_name ? (
-              <div className="mt-0.5 text-xs text-muted-foreground">{place.localized_name}</div>
-            ) : null}
+    <div className="flex flex-col gap-7">
+      <EntityDetailHero
+        backHref={backHref}
+        eyebrow={t("places.detail")}
+        title={place.name}
+        subtitle={place.localized_name || location || undefined}
+        badge={<Badge variant="neutral">{t(`places.type.${place.type}`)}</Badge>}
+        icon={<MapPin className="h-4 w-4" strokeWidth={1.75} />}
+        sideLabel={t("places.type")}
+        sideValue={t(`places.type.${place.type}`)}
+        sideMeta={place.city || place.region || place.country}
+        actions={actions}
+      >
+        <div className="mt-auto grid gap-5 border-t border-hero-border pt-7 sm:grid-cols-2">
+          <div>
+            <div className="eyebrow text-hero-muted">{t("places.location")}</div>
+            <div className="mt-2 text-sm font-medium text-hero-foreground">{location || "—"}</div>
+          </div>
+          <div>
+            <div className="eyebrow text-hero-muted">{`${t("places.lat")} / ${t("places.lon")}`}</div>
+            <div className="mt-2 text-sm font-medium tabular-nums text-hero-foreground">
+              {coords || "—"}
+            </div>
           </div>
         </div>
-        <Badge variant="neutral">{t(`places.type.${place.type}`)}</Badge>
+      </EntityDetailHero>
+
+      <div className="grid gap-8 md:grid-cols-2">
+        <DetailSection title={t("places.location")}>
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-6">
+            <DetailField label={t("places.country")} value={place.country} />
+            <DetailField label={t("places.region")} value={place.region} />
+            <DetailField label={t("places.city")} value={place.city} />
+            <DetailField label={t("places.district")} value={place.district} />
+            <DetailField label={t("places.lat")} value={place.lat?.toString() ?? null} />
+            <DetailField label={t("places.lon")} value={place.lon?.toString() ?? null} />
+          </dl>
+        </DetailSection>
+        <DetailSection title={t("places.timezone")}>
+          <DetailField label={t("places.timezone")} value={place.timezone} />
+        </DetailSection>
       </div>
-      <dl className="grid gap-x-6 gap-y-3 px-5 py-5 sm:grid-cols-2 md:px-7">
-        {fields.map(([key, value]) => (
-          <div key={key} className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {t(key)}
-            </dt>
-            <dd className="text-sm text-foreground">{value || "—"}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    </div>
   );
 }
 
@@ -448,10 +454,10 @@ function PlaceActivityHistory({
   };
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 p-5">
+    <section className="border-t border-border/80 pt-6">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <h2 className="font-display text-2xl font-medium tracking-[-0.035em] text-foreground">
             {t("places.relatedActivities")}
           </h2>
           {data ? (
@@ -517,8 +523,8 @@ function PlaceActivityHistory({
             })}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 

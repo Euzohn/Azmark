@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plane,
+  Receipt,
   Trash2,
   TrainFront,
 } from "lucide-react";
@@ -22,6 +23,8 @@ import { PageHeader } from "@/components/page-header";
 import { TripLinkCard } from "@/components/trip-link-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EntityDetailHero } from "@/components/entity-detail";
+import { DetailField, DetailSection } from "@/components/transport-detail";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -128,36 +131,26 @@ function ExpenseDetail() {
   }
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const detailActions = (
+    <>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "expenses.edit" : "expenses.detail")}
-        backHref={backHref}
-        backLabel={t("common.back")}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("expenses.edit")} backHref={backHref} /> : null}
       {editing ? (
         <>
           {update.isError ? (
@@ -175,7 +168,7 @@ function ExpenseDetail() {
         </>
       ) : (
         <>
-          <ExpenseSummary expense={data} locale={locale} />
+          <ExpenseSummary expense={data} locale={locale} backHref={backHref} actions={detailActions} />
           {data.trip_id ? (
             <TripLinkCard tripId={data.trip_id} label={t("expenses.trip")} />
           ) : null}
@@ -301,7 +294,7 @@ function ExpenseSourceCard({
     </>
   );
   const className =
-    "group flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 transition-colors";
+    "group flex items-center gap-3 border-t border-border/80 py-5 transition-colors";
   return href ? (
     <Link href={href} className={`${className} hover:border-primary/40`}>
       {content}
@@ -311,46 +304,73 @@ function ExpenseSourceCard({
   );
 }
 
-function ExpenseSummary({ expense, locale }: { expense: Expense; locale: string }) {  const { t } = useI18n();
-  const fields: [TranslationKey, string | null][] = [
-    ["expenses.category", t(`expenses.category.${expense.category}`)],
-    ["expenses.occurredAt", formatDateTime(expense.occurred_at, locale)],
-    ["expenses.amount", `${expense.amount} ${expense.currency}`],
-    ["expenses.description", expense.description],
-    [
-      "expenses.convertedAmount",
-      expense.converted_amount != null
-        ? `${expense.converted_amount} ${expense.converted_currency ?? ""}`.trim()
-        : null,
-    ],
-    ["expenses.exchangeRate", expense.exchange_rate],
-    ["expenses.exchangeRateDate", expense.exchange_rate_date],
-  ];
+function ExpenseSummary({
+  expense,
+  locale,
+  backHref,
+  actions,
+}: {
+  expense: Expense;
+  locale: string;
+  backHref: string;
+  actions?: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const title = expense.description || t(`expenses.category.${expense.category}`);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 md:px-7">
-        <div className="min-w-0">
-          <div className="font-display text-lg font-semibold tracking-tight">
-            {expense.description || t(`expenses.category.${expense.category}`)}
-          </div>
-          <div className="mt-0.5 text-xs text-muted-foreground">
-            {formatDateTime(expense.occurred_at, locale)}
-          </div>
-        </div>
-        <Badge variant="neutral">{t(`expenses.category.${expense.category}`)}</Badge>
+    <div className="flex flex-col gap-7">
+      <EntityDetailHero
+        backHref={backHref}
+        eyebrow={t("expenses.detail")}
+        title={title}
+        subtitle={formatDateTime(expense.occurred_at, locale)}
+        badge={<Badge variant="neutral">{t(`expenses.category.${expense.category}`)}</Badge>}
+        icon={<Receipt className="h-4 w-4" strokeWidth={1.75} />}
+        actions={actions}
+        sideLabel={t("expenses.amount")}
+        sideValue={`${expense.amount} ${expense.currency}`}
+        sideMeta={formatDateTime(expense.occurred_at, locale)}
+      />
+
+      <div className="grid gap-8 md:grid-cols-2">
+        <DetailSection title={t("expenses.detail")}>
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-6">
+            <DetailField
+              label={t("expenses.category")}
+              value={t(`expenses.category.${expense.category}`)}
+            />
+            <DetailField
+              label={t("expenses.occurredAt")}
+              value={formatDateTime(expense.occurred_at, locale)}
+            />
+            <DetailField
+              label={t("expenses.amount")}
+              value={`${expense.amount} ${expense.currency}`}
+            />
+            <DetailField label={t("expenses.description")} value={expense.description} />
+          </dl>
+        </DetailSection>
+
+        <DetailSection title={t("expenses.conversionTitle")}>
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-6">
+            <DetailField
+              label={t("expenses.convertedAmount")}
+              value={
+                expense.converted_amount != null
+                  ? `${expense.converted_amount} ${expense.converted_currency ?? ""}`.trim()
+                  : null
+              }
+            />
+            <DetailField label={t("expenses.exchangeRate")} value={expense.exchange_rate} />
+            <DetailField
+              label={t("expenses.exchangeRateDate")}
+              value={expense.exchange_rate_date}
+            />
+          </dl>
+        </DetailSection>
       </div>
-      <dl className="grid gap-x-6 gap-y-3 px-5 py-5 sm:grid-cols-2 md:px-7">
-        {fields.map(([key, value]) => (
-          <div key={key} className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {t(key)}
-            </dt>
-            <dd className="text-sm text-foreground">{value || "—"}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    </div>
   );
 }
 

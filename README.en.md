@@ -60,10 +60,10 @@ See [`AGENTS.md`](./AGENTS.md) for repository conventions, [`CHANGELOG.md`](./CH
 | Expenses | Multi-currency expenses with categories and exchange-rate conversion; linkable to transport / hotel / activity or trip, included in expense statistics |
 | Notes | Free-form notes, optionally linked to a trip |
 | Records | Unified records list (flight / train / other): search, type / status / trip / date filters, sorting and pagination |
-| Trips | A trip groups flights, trains, hotels and activities, and aggregates its expenses and notes; ordering within a trip; status advances with the dates (planned → ongoing → completed) |
+| Trips | A trip groups flights, trains, hotels and activities, and aggregates its expenses, notes and photos; linked photos become travel covers, with manual cover selection and direct upload; ordering within a trip; status advances with the dates (planned → ongoing → completed) |
 | Attachments | Upload / download / delete boarding passes and receipts per record (transport, hotel, activity; S3-compatible storage · MinIO); uploads are subject to per-user storage quotas |
 | Photos | Standalone album: JPEG / PNG / WebP / GIF uploads (incl. DJI-style MPO multi-frame JPEG), EXIF capture time & GPS extraction, thumbnails; trip photo section, map photo layer; smart organize suggests trip filing by capture time / location, applied only after confirmation |
-| Map | Flight great-circle arcs + schematic train / other-transport lines + place / stay pins and photo dots, switchable layers; stop labels follow zoom (city clusters ↔ individual stations, collision-aware) (MapLibre GL · OpenFreeMap; optional station registry, city-level fallback) |
+| Map | Flight great-circle arcs + schematic train / other-transport lines + place / stay pins and photo dots, switchable layers; year filters show places by actual activity/visit year; stop labels follow zoom (city clusters ↔ individual stations, collision-aware) (MapLibre GL · OpenFreeMap; optional station registry, city-level fallback) |
 | Timeline | Every transport record in chronological order |
 | Dashboard | Key metrics, upcoming departures, recent records across types |
 | Statistics | Flight / train breakdowns, year / month / day distributions, expense composition (no overlap with dashboard metrics) |
@@ -73,7 +73,7 @@ See [`AGENTS.md`](./AGENTS.md) for repository conventions, [`CHANGELOG.md`](./CH
 | MCP | MCP server (Streamable HTTP): read-only tools plus write proposals for `write`-scope tokens; Claude / Cursor connect to `/api/v1/mcp` with an access token |
 | Pending actions | Writes submitted by agents via MCP never apply immediately — a user must approve them on the web "Pending" page; the confirm endpoint rejects tokens, so an agent can never approve its own proposal |
 | AI assistant | Chat, natural-language entry / search, tool calling, screenshot extraction (flights / trains / hotel confirmations), pending writes, AI travel journal (memories / summaries / timelines / city stories / annual reports); per-user model settings |
-| i18n | zh-CN / en-US, light / dark / system theme, mobile bottom navigation |
+| i18n | zh-CN / en-US, light / dark / system theme, six accent families (Deep Tidal, Open Harbor, Trail Moss, Warm Dune, Dusk Blue, Vintage Plum), mobile bottom navigation |
 
 ## Why it's different
 

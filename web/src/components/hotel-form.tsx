@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { TripCombobox } from "@/components/trip-combobox";
-import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/form-actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DateInput } from "@/components/ui/date-input";
@@ -119,8 +119,8 @@ export function HotelForm({
 
   return (
     <form onSubmit={submit}>
-      <Card>
-        <CardContent className="grid gap-4 p-5 sm:grid-cols-2">
+      <Card className="rounded-[1.5rem]">
+        <CardContent className="grid gap-4 p-5 md:p-6 sm:grid-cols-2">
           <Field label={t("hotels.name")}>
             <Input
               required
@@ -223,16 +223,7 @@ export function HotelForm({
           </div>
         </CardContent>
       </Card>
-      <div className="mt-4 flex justify-end gap-3">
-        {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-        ) : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? t("common.loading") : t("common.save")}
-        </Button>
-      </div>
+      <FormActions onCancel={onCancel} submitting={submitting} />
     </form>
   );
 }

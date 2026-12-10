@@ -134,11 +134,11 @@ function ExpensesContent() {
         }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-3 border-y border-border/80 py-4 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="pl-10"
+            className="h-11 rounded-full border-border/80 bg-background/55 pl-10"
             placeholder={t("expenses.searchPlaceholder")}
             aria-label={t("common.search")}
             value={search}
@@ -174,7 +174,7 @@ function ExpensesContent() {
       {isError ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-4 rounded-xl border border-danger/30 bg-card p-5"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-danger/30 bg-card p-5"
         >
           <p className="text-sm text-danger">{t("common.error")}</p>
           <Button variant="outline" onClick={() => void refetch()}>
@@ -203,19 +203,20 @@ function ExpensesContent() {
         />
       ) : (
         <div className="flex flex-col gap-3">
+          <div className="border-t border-border/80">
           {data.items.map((expense) => (
             <Link
               key={expense.id}
               href={`/expenses/${expense.id}?from=${encodeURIComponent(returnHref)}`}
               onClick={() => saveScroll(returnHref)}
-              className="group grid items-center gap-3 border-b border-border bg-card px-4 py-4 last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] lg:gap-5 lg:px-5"
+              className="group grid items-center gap-3 border-b border-border/75 px-1 py-4 transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] lg:gap-5 lg:px-2 lg:py-5"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
                   <Receipt className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">
+                  <div className="truncate font-display text-lg font-medium tracking-[-0.02em]">
                     {expense.description || t(`expenses.category.${expense.category}`)}
                   </div>
                   <div className="mt-1 truncate text-xs text-muted-foreground lg:hidden">
@@ -229,11 +230,12 @@ function ExpensesContent() {
               <div className="hidden text-xs text-muted-foreground lg:block">
                 {formatDate(expense.occurred_at, locale)}
               </div>
-              <div className="text-right text-sm font-semibold tabular-nums lg:text-right">
+              <div className="text-right font-display text-lg font-medium tabular-nums lg:text-right">
                 {expense.amount} {expense.currency}
               </div>
             </Link>
           ))}
+          </div>
 
           <Pagination
             page={page}

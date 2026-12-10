@@ -124,49 +124,39 @@ function HotelDetail() {
   }
   if (!data) return <p>{t("common.empty")}</p>;
 
+  const detailActions = (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setGeocodedAddress(null);
+          clearLocation.reset();
+          applyLocation.reset();
+          geocode.mutate();
+        }}
+        disabled={geocode.isPending}
+      >
+        <MapPin className="h-4 w-4" />
+        {t(geocode.isPending ? "hotels.locating" : "hotels.locate")}
+      </Button>
+      <Button variant="outline" onClick={() => setEditing(true)}>
+        <Pencil className="h-4 w-4" />
+        {t("common.edit")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.actions")}
+        onClick={() => setMoreOpen(true)}
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </Button>
+    </>
+  );
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader
-        title={t(editing ? "hotels.edit" : "hotels.detail")}
-        backHref={backHref}
-        backLabel={t("common.back")}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setGeocodedAddress(null);
-                  clearLocation.reset();
-                  applyLocation.reset();
-                  geocode.mutate();
-                }}
-                disabled={geocode.isPending}
-              >
-                <MapPin className="h-4 w-4" />
-                {t(geocode.isPending ? "hotels.locating" : "hotels.locate")}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                {t("common.edit")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </>
-          )
-        }
-      />
+      {editing ? <PageHeader title={t("hotels.edit")} backHref={backHref} /> : null}
       {applyLocation.isSuccess && !editing ? (
         <p role="status" className="text-sm text-success">
           {geocodedAddress
@@ -210,7 +200,7 @@ function HotelDetail() {
         </>
       ) : (
         <>
-          <HotelSummary hotel={data} />
+          <HotelSummary hotel={data} backHref={backHref} actions={detailActions} />
           <AttachmentPanel resourceType="hotel" resourceId={id} />
           <LinkedExpenses sourceType="hotel" sourceId={id} />
         </>
