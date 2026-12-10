@@ -66,16 +66,16 @@ export function HotelSummary({
         sideMeta={nights ? t("hotels.nights", { count: nights }) : hotel.address}
         actions={actions}
       >
-        <div className="mt-auto grid gap-5 border-t border-hero-border pt-7 sm:grid-cols-2">
+        <div className="mt-auto grid gap-5 border-t border-border/70 pt-7 sm:grid-cols-2">
           <div>
-            <div className="eyebrow text-hero-muted">{t("hotels.checkIn")}</div>
-            <div className="mt-2 text-sm font-medium tabular-nums text-hero-foreground">
+            <div className="eyebrow text-muted-foreground">{t("hotels.checkIn")}</div>
+            <div className="mt-2 text-sm font-medium tabular-nums text-foreground">
               {hotel.check_in || "—"}
             </div>
           </div>
           <div>
-            <div className="eyebrow text-hero-muted">{t("hotels.checkOut")}</div>
-            <div className="mt-2 text-sm font-medium tabular-nums text-hero-foreground">
+            <div className="eyebrow text-muted-foreground">{t("hotels.checkOut")}</div>
+            <div className="mt-2 text-sm font-medium tabular-nums text-foreground">
               {hotel.check_out || "—"}
             </div>
           </div>

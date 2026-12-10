@@ -257,16 +257,16 @@ function ActivitySummary({
         sideMeta={activity.end_at ? formatDateTime(activity.end_at, locale) : null}
         actions={actions}
       >
-        <div className="mt-auto grid gap-5 border-t border-hero-border pt-7 sm:grid-cols-2">
+        <div className="mt-auto grid gap-5 border-t border-border/70 pt-7 sm:grid-cols-2">
           <div>
-            <div className="eyebrow text-hero-muted">{t("activities.startAt")}</div>
-            <div className="mt-2 text-sm font-medium text-hero-foreground">
+            <div className="eyebrow text-muted-foreground">{t("activities.startAt")}</div>
+            <div className="mt-2 text-sm font-medium text-foreground">
               {formatDateTime(activity.start_at, locale) || "—"}
             </div>
           </div>
           <div>
-            <div className="eyebrow text-hero-muted">{t("activities.endAt")}</div>
-            <div className="mt-2 text-sm font-medium text-hero-foreground">
+            <div className="eyebrow text-muted-foreground">{t("activities.endAt")}</div>
+            <div className="mt-2 text-sm font-medium text-foreground">
               {formatDateTime(activity.end_at, locale) || "—"}
             </div>
           </div>

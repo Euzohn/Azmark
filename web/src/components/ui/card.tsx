@@ -4,7 +4,7 @@ export function Card({ className, interactive, ...props }: React.HTMLAttributes<
   return (
     <div
       className={cn(
-        "surface-card rounded-2xl border border-border/80 bg-card text-card-foreground transition-[border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "surface-card rounded-2xl border border-border/60 bg-card/85 text-card-foreground transition-[border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         interactive &&
           "hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_32px_72px_-50px_color-mix(in_srgb,var(--primary)_38%,transparent)] motion-reduce:transform-none",
         className,

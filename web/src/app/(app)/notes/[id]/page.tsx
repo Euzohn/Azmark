@@ -159,8 +159,8 @@ function NoteDetail() {
             })}
             sideValue={formatDateTime(data.updated_at, locale)}
           >
-            <div className="mt-auto border-t border-hero-border pt-7">
-              <div className="eyebrow text-hero-muted">{t("notes.detail")}</div>
+            <div className="mt-auto border-t border-border/70 pt-7">
+              <div className="eyebrow text-muted-foreground">{t("notes.detail")}</div>
             </div>
           </EntityDetailHero>
 

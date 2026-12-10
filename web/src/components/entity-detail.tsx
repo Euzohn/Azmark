@@ -52,12 +52,12 @@ export function EntityDetailHero({
         {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
       </div>
 
-      <section className="dashboard-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-hero-foreground">
-        <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-55" />
+      <section className="detail-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-foreground">
+        <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-30" />
         <div className="relative grid min-h-[25rem] lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="flex min-w-0 flex-col p-6 sm:p-8 lg:p-10 xl:p-12">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="eyebrow flex items-center gap-2 text-hero-muted">
+              <span className="eyebrow flex items-center gap-2 text-muted-foreground">
                 {icon}
                 {eyebrow}
               </span>
@@ -68,12 +68,12 @@ export function EntityDetailHero({
               {title}
             </h1>
             {subtitle ? (
-              <div className="mt-4 max-w-2xl text-sm leading-6 text-hero-muted">{subtitle}</div>
+              <div className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">{subtitle}</div>
             ) : null}
             {children}
           </div>
 
-          <div className="relative flex min-h-[16rem] items-center justify-center overflow-hidden border-t border-hero-border p-8 lg:min-h-0 lg:border-l lg:border-t-0">
+          <div className="relative flex min-h-[16rem] items-center justify-center overflow-hidden border-t border-border/70 p-8 lg:min-h-0 lg:border-l lg:border-t-0">
             {media ? (
               <>
                 {media}
@@ -81,26 +81,26 @@ export function EntityDetailHero({
               </>
             ) : (
               <>
-                <div aria-hidden className="absolute h-56 w-56 rounded-full border border-white/10" />
+                <div aria-hidden className="absolute h-56 w-56 rounded-full border border-primary/10" />
                 <div
                   aria-hidden
-                  className="absolute h-40 w-40 rounded-full border border-dashed border-white/15"
+                  className="absolute h-40 w-40 rounded-full border border-dashed border-primary/15"
                 />
               </>
             )}
             <div className="relative max-w-[13rem] text-center drop-shadow-[0_2px_16px_rgba(0,0,0,0.34)]">
               {!media ? (
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-hero-border bg-white/[0.06] text-hero-foreground">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-border/70 bg-white/[0.06] text-foreground">
                   {icon}
                 </div>
               ) : null}
-              {sideLabel ? <div className="eyebrow mt-5 text-hero-foreground/75">{sideLabel}</div> : null}
+              {sideLabel ? <div className="eyebrow mt-5 text-muted-foreground">{sideLabel}</div> : null}
               {sideValue ? (
-                <div className="mt-2 font-display text-2xl font-medium leading-tight tracking-[-0.04em] text-hero-foreground">
+                <div className="mt-2 font-display text-2xl font-medium leading-tight tracking-[-0.04em] text-foreground">
                   {sideValue}
                 </div>
               ) : null}
-              {sideMeta ? <div className="mt-2 text-xs text-hero-foreground/75">{sideMeta}</div> : null}
+              {sideMeta ? <div className="mt-2 text-xs text-muted-foreground">{sideMeta}</div> : null}
             </div>
           </div>
         </div>

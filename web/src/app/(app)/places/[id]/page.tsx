@@ -354,14 +354,14 @@ function PlaceSummary({
         sideMeta={place.city || place.region || place.country}
         actions={actions}
       >
-        <div className="mt-auto grid gap-5 border-t border-hero-border pt-7 sm:grid-cols-2">
+        <div className="mt-auto grid gap-5 border-t border-border/70 pt-7 sm:grid-cols-2">
           <div>
-            <div className="eyebrow text-hero-muted">{t("places.location")}</div>
-            <div className="mt-2 text-sm font-medium text-hero-foreground">{location || "—"}</div>
+            <div className="eyebrow text-muted-foreground">{t("places.location")}</div>
+            <div className="mt-2 text-sm font-medium text-foreground">{location || "—"}</div>
           </div>
           <div>
-            <div className="eyebrow text-hero-muted">{`${t("places.lat")} / ${t("places.lon")}`}</div>
-            <div className="mt-2 text-sm font-medium tabular-nums text-hero-foreground">
+            <div className="eyebrow text-muted-foreground">{`${t("places.lat")} / ${t("places.lon")}`}</div>
+            <div className="mt-2 text-sm font-medium tabular-nums text-foreground">
               {coords || "—"}
             </div>
           </div>
