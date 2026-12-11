@@ -537,7 +537,7 @@ export default function StatisticsPage() {
                   <Compass className="h-3.5 w-3.5" strokeWidth={1.75} />
                   {t("stats.summary")}
                 </div>
-                <h1 className="mt-5 max-w-3xl font-display text-[clamp(2.8rem,5.6vw,5.4rem)] font-medium leading-[0.95] tracking-[-0.06em]">
+                <h1 className="mt-5 max-w-3xl font-display text-[clamp(2rem,3.6vw,3.5rem)] font-medium leading-[1.02] tracking-[-0.045em]">
                   {t("stats.title")}
                 </h1>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
@@ -545,7 +545,7 @@ export default function StatisticsPage() {
                 </p>
 
                 <div className="mt-9 flex min-w-0 items-baseline gap-3">
-                  <span className="truncate font-display text-[clamp(3.8rem,8vw,7rem)] font-medium leading-none tracking-[-0.07em] tabular-nums">
+                  <span className="truncate font-display text-[clamp(3.25rem,6vw,5rem)] font-medium leading-none tracking-[-0.065em] tabular-nums">
                     {Math.round(totals?.distance_km ?? 0).toLocaleString(locale)}
                   </span>
                   <span className="font-display text-xl text-hero-muted">{t("stats.km")}</span>
@@ -561,13 +561,13 @@ export default function StatisticsPage() {
                     { label: t("dashboard.stats.journeys"), value: journeys },
                     { label: t("dashboard.stats.hotels"), value: totals?.hotels ?? 0 },
                   ].map((metric) => (
-                    <div key={metric.label}>
+                    <div key={metric.label} className="flex flex-col-reverse gap-2">
+                      <dt className="text-[10px] font-medium tracking-wide text-hero-muted">
+                        {metric.label}
+                      </dt>
                       <dd className="font-display text-3xl font-medium leading-none tracking-[-0.04em] tabular-nums">
                         {metric.value}
                       </dd>
-                      <dt className="mt-2 text-[10px] font-medium tracking-wide text-hero-muted">
-                        {metric.label}
-                      </dt>
                     </div>
                   ))}
                 </dl>
@@ -584,7 +584,7 @@ export default function StatisticsPage() {
                     <Gift className="h-3.5 w-3.5" strokeWidth={1.75} />
                     {t("wrapped.title")}
                   </div>
-                  <div className="mt-4 font-display text-[5.5rem] font-medium leading-[0.78] tracking-[-0.075em] tabular-nums">
+                  <div className="mt-4 font-display text-[clamp(3.5rem,5vw,4.5rem)] font-medium leading-[0.82] tracking-[-0.07em] tabular-nums">
                     {heroYear ?? "—"}
                   </div>
                   <p className="mx-auto mt-5 max-w-[13rem] text-xs leading-5 text-hero-muted">

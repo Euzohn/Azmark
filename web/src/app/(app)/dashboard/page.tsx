@@ -274,7 +274,7 @@ function NoUpcomingHero() {
             <PlaneTakeoff className="h-4 w-4" />
             {t("dashboard.upcoming")}
           </div>
-          <h2 className="mt-5 max-w-3xl font-display text-[clamp(2.6rem,5vw,5rem)] font-medium leading-[0.98] tracking-[-0.055em]">
+          <h2 className="mt-5 max-w-3xl font-display text-[clamp(1.9rem,3vw,3rem)] font-medium leading-[1.06] tracking-[-0.04em]">
             {t("dashboard.noUpcoming")}
           </h2>
           <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
@@ -422,7 +422,7 @@ function DashboardEmpty() {
             <PlaneTakeoff className="h-4 w-4" />
             {t("app.tagline")}
           </div>
-          <h2 className="mt-5 max-w-3xl font-display text-[clamp(2.7rem,5.4vw,5.4rem)] font-medium leading-[0.98] tracking-[-0.06em]">
+          <h2 className="mt-5 max-w-3xl font-display text-[clamp(2rem,3.3vw,3.25rem)] font-medium leading-[1.04] tracking-[-0.045em]">
             {t("dashboard.empty")}
           </h2>
           <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
@@ -485,7 +485,7 @@ export default function DashboardPage() {
       <header className="flex animate-fade-in-up flex-col gap-6 pb-1 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <div className="eyebrow text-muted-foreground">{t("dashboard.archiveLabel")}</div>
-          <h1 className="mt-4 max-w-4xl font-display text-[clamp(2.8rem,5.8vw,5.6rem)] font-medium leading-[0.94] tracking-[-0.06em] text-foreground">
+          <h1 className="mt-4 max-w-4xl font-display text-[clamp(2.2rem,4vw,4rem)] font-medium leading-[1.02] tracking-[-0.05em] text-foreground">
             {name ? t("dashboard.greeting", { name }) : t("dashboard.title")}
           </h1>
           <p className="mt-4 max-w-[56ch] text-sm leading-6 text-muted-foreground md:text-base">

@@ -124,7 +124,7 @@ function TripCard({
                   className={cn(
                     "line-clamp-2 font-display font-medium leading-[1.03] tracking-[-0.045em] transition-opacity hover:opacity-75",
                     featured
-                      ? "text-[clamp(2.2rem,4.3vw,4.6rem)]"
+                      ? "text-[clamp(2rem,3.6vw,3.5rem)]"
                       : "text-[clamp(1.85rem,3vw,2.8rem)]",
                   )}
                 >
@@ -151,12 +151,12 @@ function TripCard({
             </div>
           </div>
 
-          <Link href={`/trips/${trip.id}`} className="group/route mt-8 block min-w-0">
+          <Link href={`/trips/${trip.id}`} className="group/route mt-6 block min-w-0">
             <div
               className={cn(
                 "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 font-display font-medium leading-[1] tracking-[-0.045em]",
                 featured
-                  ? "text-[clamp(2rem,4.4vw,4.2rem)]"
+                  ? "text-[clamp(1.85rem,3.2vw,3.25rem)]"
                   : "text-[clamp(1.65rem,2.8vw,2.5rem)]",
               )}
             >
@@ -242,7 +242,7 @@ function TripCard({
             )}
             <div className="relative text-center drop-shadow-[0_2px_16px_rgba(0,0,0,0.38)]">
               <div className="eyebrow text-hero-foreground/80">{coverDate?.monthLong}</div>
-              <div className="mt-3 font-display text-[8rem] font-medium leading-[0.72] tracking-[-0.075em] tabular-nums">
+              <div className="mt-3 font-display text-[7rem] font-medium leading-[0.75] tracking-[-0.07em] tabular-nums">
                 {coverDate?.day ?? "—"}
               </div>
               <div className="mt-5 text-xs font-medium tracking-[0.24em] text-hero-foreground/80">
