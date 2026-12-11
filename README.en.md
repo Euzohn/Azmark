@@ -25,7 +25,11 @@
 > 自托管、AI 原生的个人旅行 OS——每段航班、火车与旅程，都记在只属于你自己的手账里。
 
 <p align="center">
-  <img src="./assets/readme/screenshots/dashboard-en.webp" width="100%" alt="Dashboard: key metrics, upcoming departures and recent records across types">
+  <a href="./assets/readme/screenshots/dashboard-en.webp">
+    <img src="./assets/readme/screenshots/dashboard-en.webp" width="100%" alt="Dashboard: key metrics, upcoming departures and recent records across types">
+  </a>
+  <br>
+  <sub><b>Dashboard</b> · your next departure, travel footprint and latest records in one view.</sub>
 </p>
 
 See [`AGENTS.md`](./AGENTS.md) for repository conventions, [`CHANGELOG.md`](./CHANGELOG.md) for the changelog, [`docs/backup.md`](./docs/backup.md) for backup / restore operations, [`docs/mcp.md`](./docs/mcp.md) for MCP integration, and [`docs/reverse-proxy.md`](./docs/reverse-proxy.md) for reverse proxying and audit client IPs.
@@ -84,15 +88,28 @@ See [`AGENTS.md`](./AGENTS.md) for repository conventions, [`CHANGELOG.md`](./CH
 
 ## Screenshots
 
+Start with what is next, trace the footprint on the map, organize each journey into a trip, then revisit the year as a story. Every screenshot below comes from a running Azmark instance.
+
 <p align="center">
-  <img src="./assets/readme/screenshots/map-en.webp" width="49%" alt="Map: flight great-circle arcs and train lines, with place / stay / photo layers">
-  <img src="./assets/readme/screenshots/trip-en.webp" width="49%" alt="Trips: grouped by trip, status advancing with the dates (planned / ongoing / completed)">
+  <a href="./assets/readme/screenshots/map-en.webp">
+    <img src="./assets/readme/screenshots/map-en.webp" width="66%" align="middle" alt="Map: flight great-circle arcs and train lines, with place / stay / photo layers">
+  </a>
+  <a href="./assets/readme/screenshots/mobile-en.webp">
+    <img src="./assets/readme/screenshots/mobile-en.webp" width="29%" align="middle" alt="Mobile: statistics page with bottom navigation">
+  </a>
+  <br>
+  <sub><b>Map</b> · trace the footprint on one world map　·　<b>Mobile</b> · statistics and bottom navigation rearranged for narrow screens</sub>
 </p>
+
 <p align="center">
-  <img src="./assets/readme/screenshots/wrapped-en.webp" width="100%" alt="Travel Wrapped: a full-screen, chapter-based year in review">
-</p>
-<p align="center">
-  <img src="./assets/readme/screenshots/mobile-en.webp" width="30%" alt="Mobile: statistics page with bottom navigation">
+  <a href="./assets/readme/screenshots/trip-en.webp">
+    <img src="./assets/readme/screenshots/trip-en.webp" width="49%" alt="Trips: grouped by trip, status advancing with the dates (planned / ongoing / completed)">
+  </a>
+  <a href="./assets/readme/screenshots/wrapped-en.webp">
+    <img src="./assets/readme/screenshots/wrapped-en.webp" width="49%" alt="Travel Wrapped: a full-screen, chapter-based year in review">
+  </a>
+  <br>
+  <sub><b>Trips</b> · transport, stays, activities and photos grouped into one journey　·　<b>Year in Review</b> · a year turned into a story you can revisit</sub>
 </p>
 
 ## Architecture

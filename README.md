@@ -25,7 +25,11 @@
 > A self-hosted, AI-native personal travel OS — every flight, train and journey in a logbook that belongs only to you.
 
 <p align="center">
-  <img src="./assets/readme/screenshots/dashboard.webp" width="100%" alt="总览：关键指标、即将出发、跨类型最近记录">
+  <a href="./assets/readme/screenshots/dashboard.webp">
+    <img src="./assets/readme/screenshots/dashboard.webp" width="100%" alt="总览：关键指标、即将出发、跨类型最近记录">
+  </a>
+  <br>
+  <sub><b>总览</b> · 下一段旅程、旅行足迹和最近记录，一屏读完。</sub>
 </p>
 
 仓库开发约定见 [`AGENTS.md`](./AGENTS.md)，更新日志见 [`CHANGELOG.md`](./CHANGELOG.md)，备份 / 恢复运维见 [`docs/backup.md`](./docs/backup.md)，MCP 接入见 [`docs/mcp.md`](./docs/mcp.md)，反向代理与审计 IP 见 [`docs/reverse-proxy.md`](./docs/reverse-proxy.md)。
@@ -84,15 +88,28 @@
 
 ## 界面截图
 
+从总览看见下一段旅程，在地图展开足迹，在行程中归档，再用年度报告回看一年。以下截图均来自真实运行的 Azmark 实例。
+
 <p align="center">
-  <img src="./assets/readme/screenshots/map.webp" width="49%" alt="地图：航班大圆航线与火车线路，地点 / 酒店 / 照片图层切换">
-  <img src="./assets/readme/screenshots/trip.webp" width="49%" alt="行程列表：按行程归组，状态随起止日期自动推进（计划中 / 进行中 / 已完成）">
+  <a href="./assets/readme/screenshots/map.webp">
+    <img src="./assets/readme/screenshots/map.webp" width="66%" align="middle" alt="地图：航班大圆航线与火车线路，地点 / 酒店 / 照片图层切换">
+  </a>
+  <a href="./assets/readme/screenshots/mobile.webp">
+    <img src="./assets/readme/screenshots/mobile.webp" width="29%" align="middle" alt="移动端：统计页与底部导航">
+  </a>
+  <br>
+  <sub><b>地图</b> · 在世界地图上展开足迹　·　<b>移动端</b> · 为窄屏重排的统计与底部导航</sub>
 </p>
+
 <p align="center">
-  <img src="./assets/readme/screenshots/wrapped.webp" width="100%" alt="Travel Wrapped 年度报告：全屏章节式旅行总结">
-</p>
-<p align="center">
-  <img src="./assets/readme/screenshots/mobile.webp" width="30%" alt="移动端：统计页与底部导航">
+  <a href="./assets/readme/screenshots/trip.webp">
+    <img src="./assets/readme/screenshots/trip.webp" width="49%" alt="行程列表：按行程归组，状态随起止日期自动推进（计划中 / 进行中 / 已完成）">
+  </a>
+  <a href="./assets/readme/screenshots/wrapped.webp">
+    <img src="./assets/readme/screenshots/wrapped.webp" width="49%" alt="Travel Wrapped 年度报告：全屏章节式旅行总结">
+  </a>
+  <br>
+  <sub><b>行程</b> · 交通、酒店、活动与照片归入同一段旅程　·　<b>年度报告</b> · 把一年变成可以翻阅的旅行故事</sub>
 </p>
 
 ## 架构
