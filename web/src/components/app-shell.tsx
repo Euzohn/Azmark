@@ -107,19 +107,19 @@ function isNavActive(href: string, pathname: string): boolean {
 
 const MOBILE_MAIN: NavItem[] = [
   { href: "/dashboard", key: "nav.dashboard", icon: Home },
-  { href: "/records", key: "nav.records", icon: ListIcon },
   { href: "/trips", key: "nav.trips", icon: Backpack },
   { href: "/map", key: "nav.map", icon: MapIcon },
+  { href: "/ai", key: "nav.ai", icon: Bot },
 ];
 
 const MOBILE_MORE: NavItem[] = [
+  { href: "/records", key: "nav.records", icon: ListIcon },
   { href: "/hotels", key: "nav.hotels", icon: BedDouble },
   { href: "/places", key: "nav.places", icon: MapPin },
   { href: "/activities", key: "nav.activities", icon: CalendarDays },
   { href: "/expenses", key: "nav.expenses", icon: Receipt },
   { href: "/notes", key: "nav.notes", icon: StickyNote },
   { href: "/photos", key: "nav.photos", icon: ImageIcon },
-  { href: "/ai", key: "nav.ai", icon: Bot },
   { href: "/pending", key: "nav.pending", icon: ClipboardCheck },
   { href: "/statistics", key: "nav.stats", icon: BarChart3 },
   { href: "/account", key: "nav.account", icon: User },
