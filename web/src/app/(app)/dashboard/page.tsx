@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Backpack,
+  Bot,
   Bus,
   CalendarDays,
   Clock3,
@@ -18,10 +19,11 @@ import { AirlineLogo } from "@/components/airline-logo";
 import { AirlineName } from "@/components/airline-name";
 import { AirportName } from "@/components/airport-name";
 import { FlightStatusBadge } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-store";
+import { buildRollingMonthTrend } from "@/lib/dashboard-trend";
 import { daysUntilDeparture, formatZonedDateTime } from "@/lib/datetime";
 import { useI18n } from "@/lib/i18n";
 import { usePageTitle } from "@/lib/page-title";
@@ -68,7 +70,7 @@ function RecordRow({ record }: { record: DashboardRecord }) {
   return (
     <Link
       href={recordHref(record)}
-      className="group grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/75 py-5 transition-[padding,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] first:border-t hover:border-primary/30 hover:px-2 sm:grid-cols-[4.25rem_minmax(0,1fr)_auto] sm:gap-5 sm:py-6"
+      className="group grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border-b border-border/75 py-5 transition-[background-color,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] first:border-t hover:border-primary/30 hover:bg-muted/45 focus-visible:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:grid-cols-[4.25rem_minmax(0,1fr)_auto] sm:gap-5 sm:py-6"
     >
       <div className="flex flex-col border-r border-border/70 pr-3">
         <span className="font-display text-2xl font-medium leading-none tracking-[-0.04em] tabular-nums text-foreground sm:text-3xl">
@@ -103,7 +105,12 @@ function RecordRow({ record }: { record: DashboardRecord }) {
             ) : null}
           </div>
         </div>
-        <div className="mt-1.5 truncate text-xs text-muted-foreground">{parts.summary}</div>
+        <div className="mt-1.5 flex min-w-0 items-center gap-2">
+          <div className="min-w-0 truncate text-xs text-muted-foreground">{parts.summary}</div>
+          <span className="shrink-0 sm:hidden">
+            <FlightStatusBadge status={record.status} />
+          </span>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -139,6 +146,7 @@ function UpcomingHero({ record }: { record: DashboardRecord }) {
 
   return (
     <section className="dashboard-hero animate-fade-in-up relative overflow-hidden rounded-[2rem] text-hero-foreground">
+      <h2 className="sr-only">{t("dashboard.upcoming")}</h2>
       <div aria-hidden className="dashboard-atlas-grid absolute inset-0 opacity-70" />
       <div className="relative grid min-h-[430px] lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.72fr)]">
         <div className="flex min-w-0 flex-col p-6 sm:p-8 lg:p-11 xl:p-12">
@@ -306,13 +314,17 @@ function FootprintBand({
     { label: t("dashboard.stats.countries"), value: stats.countries },
     { label: t("dashboard.stats.cities"), value: stats.cities },
     { label: t("dashboard.stats.journeys"), value: stats.journeys },
-    { label: t("dashboard.stats.hotels"), value: stats.hotels },
+    { label: t("dashboard.stats.flights"), value: stats.flights },
+    { label: t("dashboard.stats.trains"), value: stats.trains },
+    { label: t("dashboard.stats.trips"), value: stats.trips },
   ];
-  const max = Math.max(1, ...byMonth.map((item) => item.count));
-  const total = byMonth.reduce((sum, item) => sum + item.count, 0);
+  const trend = buildRollingMonthTrend(byMonth, locale);
+  const max = Math.max(1, ...trend.map((item) => item.count));
+  const total = trend.reduce((sum, item) => sum + item.count, 0);
 
   return (
     <section className="animate-fade-in-up border-y border-border/80 py-8 md:py-10">
+      <h2 className="sr-only">{t("dashboard.footprint")}</h2>
       <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr_0.9fr] lg:gap-12">
         <Link href="/map" className="group min-w-0">
           <div className="eyebrow text-muted-foreground">{t("dashboard.footprint")}</div>
@@ -330,13 +342,13 @@ function FootprintBand({
 
         <dl className="grid grid-cols-2 gap-x-6 gap-y-7 lg:border-l lg:border-border/80 lg:pl-10">
           {metrics.map((metric) => (
-            <div key={metric.label}>
+            <div key={metric.label} className="flex flex-col-reverse gap-2">
+              <dt className="text-xs font-medium tracking-wide text-muted-foreground">
+                {metric.label}
+              </dt>
               <dd className="font-display text-3xl font-medium leading-none tracking-[-0.04em] tabular-nums text-foreground md:text-4xl">
                 {metric.value}
               </dd>
-              <dt className="mt-2 text-xs font-medium tracking-wide text-muted-foreground">
-                {metric.label}
-              </dt>
             </div>
           ))}
         </dl>
@@ -346,22 +358,48 @@ function FootprintBand({
             <div className="eyebrow text-muted-foreground">{t("dashboard.trend")}</div>
             <Clock3 className="h-4 w-4 text-muted-foreground/60" strokeWidth={1.5} />
           </div>
-          <div
-            className="mt-4 flex h-20 items-end gap-1.5"
-            role="img"
-            aria-label={t("dashboard.trendHint", { count: total })}
-          >
-            {byMonth.map((item, index) => (
-              <span
-                key={`${item.label}-${index}`}
-                className="min-w-0 flex-1 rounded-t-full bg-primary transition-[height,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{
-                  height: item.count === 0 ? "2px" : `${Math.max((item.count / max) * 100, 10)}%`,
-                  opacity: item.count === 0 ? 0.14 : 0.38 + (index / Math.max(byMonth.length - 1, 1)) * 0.62,
-                }}
-                title={`${item.label}: ${item.count}`}
-              />
-            ))}
+          <div className="mt-4">
+            <div className="flex h-24 items-end gap-1" aria-hidden="true">
+              {trend.map((item) => (
+                <div key={item.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                  <span
+                    className="flex h-16 w-full items-end justify-center"
+                    title={`${item.label}: ${item.count}`}
+                  >
+                    <span
+                      className="w-full max-w-5 rounded-t-full bg-primary transition-[height,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{
+                        height:
+                          item.count === 0
+                            ? "2px"
+                            : `${Math.max((item.count / max) * 100, 10)}%`,
+                        opacity: item.count === 0 ? 0.18 : 1,
+                      }}
+                    />
+                  </span>
+                  <span className="text-[9px] leading-none tracking-[-0.01em] text-muted-foreground">
+                    {item.shortLabel}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <table className="sr-only">
+              <caption>{t("dashboard.trend")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("dashboard.trendMonth")}</th>
+                  <th scope="col">{t("dashboard.trendDepartures")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trend.map((item) => (
+                  <tr key={item.key}>
+                    <th scope="row">{item.label}</th>
+                    <td>{item.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">
             {t("dashboard.trendHint", { count: total })}
@@ -390,14 +428,30 @@ function DashboardEmpty() {
           <p className="mt-4 max-w-xl text-sm leading-6 text-hero-muted">
             {t("dashboard.emptyHint")}
           </p>
-          <Link
-            href="/flights/new"
-            className="group mt-8 inline-flex items-center gap-3 rounded-full bg-hero-foreground px-5 py-3 text-sm font-semibold text-hero transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
-          >
-            <Plane className="h-4 w-4" />
-            {t("flights.add")}
-            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-          </Link>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/flights/new"
+              className="group inline-flex items-center gap-3 rounded-full bg-hero-foreground px-5 py-3 text-sm font-semibold text-hero transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
+            >
+              <Plane className="h-4 w-4" />
+              {t("flights.add")}
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
+            <Link
+              href="/trains/new"
+              className="inline-flex items-center gap-3 rounded-full border border-hero-border bg-white/[0.06] px-5 py-3 text-sm font-medium text-hero-foreground transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/[0.1]"
+            >
+              <TrainFront className="h-4 w-4" />
+              {t("trains.add")}
+            </Link>
+            <Link
+              href="/ai"
+              className="inline-flex items-center gap-3 rounded-full border border-hero-border bg-white/[0.06] px-5 py-3 text-sm font-medium text-hero-foreground transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white/[0.1]"
+            >
+              <Bot className="h-4 w-4" />
+              {t("nav.ai")}
+            </Link>
+          </div>
         </div>
 
         <div className="relative hidden h-60 items-center justify-center lg:flex">
@@ -413,7 +467,7 @@ function DashboardEmpty() {
 }
 
 export default function DashboardPage() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   usePageTitle(t("nav.dashboard"));
   const { user } = useAuth();
 
@@ -424,16 +478,13 @@ export default function DashboardPage() {
 
   const name = user?.display_name ?? user?.username ?? "";
   const stats = data?.stats;
-  const hasRecords = (stats?.journeys ?? 0) + (stats?.hotels ?? 0) > 0;
-  const period = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long" }).format(
-    new Date(),
-  );
+  const hasRecords = (stats?.journeys ?? 0) + (stats?.hotels ?? 0) + (stats?.trips ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-8 pb-4 md:gap-10">
       <header className="flex animate-fade-in-up flex-col gap-6 pb-1 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <div className="eyebrow text-muted-foreground">{period}</div>
+          <div className="eyebrow text-muted-foreground">{t("dashboard.archiveLabel")}</div>
           <h1 className="mt-4 max-w-4xl font-display text-[clamp(2.8rem,5.8vw,5.6rem)] font-medium leading-[0.94] tracking-[-0.06em] text-foreground">
             {name ? t("dashboard.greeting", { name }) : t("dashboard.title")}
           </h1>
@@ -441,19 +492,21 @@ export default function DashboardPage() {
             {t("app.tagline")}
           </p>
         </div>
-        <Link href="/records" className="w-fit shrink-0">
-          <Button variant="outline">
-            {t("nav.records")}
-            <ArrowUpRight className="h-4 w-4" />
-          </Button>
+        <Link
+          href="/records"
+          className={buttonVariants({ variant: "outline", className: "w-fit shrink-0" })}
+        >
+          {t("nav.records")}
+          <ArrowUpRight className="h-4 w-4" />
         </Link>
       </header>
 
       {isLoading ? (
-        <div className="flex flex-col gap-8">
-          <Skeleton className="h-[430px] w-full rounded-[2rem]" />
-          <Skeleton className="h-52 w-full rounded-2xl" />
-          <Skeleton className="h-72 w-full rounded-2xl" />
+        <div role="status" aria-live="polite" className="flex flex-col gap-8">
+          <span className="sr-only">{t("common.loading")}</span>
+          <Skeleton aria-hidden="true" className="h-[430px] w-full rounded-[2rem]" />
+          <Skeleton aria-hidden="true" className="h-52 w-full rounded-2xl" />
+          <Skeleton aria-hidden="true" className="h-72 w-full rounded-2xl" />
         </div>
       ) : null}
 
@@ -462,7 +515,7 @@ export default function DashboardPage() {
           role="alert"
           className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-card p-5"
         >
-          <span className="text-sm text-danger">{t("common.error")}</span>
+          <span className="text-sm text-danger">{t("dashboard.loadError")}</span>
           <Button variant="outline" onClick={() => void refetch()}>
             {t("common.retry")}
           </Button>
@@ -487,17 +540,27 @@ export default function DashboardPage() {
                 <p className="mt-2 text-sm text-muted-foreground">{t("dashboard.recentHint")}</p>
               </div>
               <div className="flex items-center gap-1">
-                <Link href="/trips">
-                  <Button variant="ghost" size="sm">
-                    <Backpack className="h-4 w-4" />
-                    {t("nav.trips")}
-                  </Button>
+                <Link
+                  href="/trips"
+                  className={buttonVariants({
+                    variant: "ghost",
+                    size: "sm",
+                    className: "max-sm:h-11",
+                  })}
+                >
+                  <Backpack className="h-4 w-4" />
+                  {t("nav.trips")}
                 </Link>
-                <Link href="/records">
-                  <Button variant="ghost" size="sm">
-                    {t("dashboard.viewAll")}
-                    <ArrowUpRight className="h-4 w-4" />
-                  </Button>
+                <Link
+                  href="/records"
+                  className={buttonVariants({
+                    variant: "ghost",
+                    size: "sm",
+                    className: "max-sm:h-11",
+                  })}
+                >
+                  {t("dashboard.viewAll")}
+                  <ArrowUpRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>
