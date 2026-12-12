@@ -5,6 +5,7 @@ import { MoreHorizontal, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Markdown } from "@/components/markdown";
 import { NoteForm } from "@/components/note-form";
 import { PageHeader } from "@/components/page-header";
 import { TripLinkCard } from "@/components/trip-link-card";
@@ -165,9 +166,14 @@ function NoteDetail() {
           </EntityDetailHero>
 
           <article className="border-y border-border/80 py-8">
-            <p className="whitespace-pre-wrap break-words text-[15px] leading-8 text-foreground">
-              {data.content || "—"}
-            </p>
+            {data.content ? (
+              <Markdown
+                content={data.content}
+                className="break-words text-[15px] text-foreground [&_p]:leading-8"
+              />
+            ) : (
+              <p className="text-[15px] leading-8 text-foreground">—</p>
+            )}
           </article>
 
           {data.trip_id ? (
