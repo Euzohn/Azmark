@@ -38,6 +38,12 @@ import { hotelYear, mapYears, photoYear, placeYears, routeYear } from "@/lib/map
 import { usePageTitle } from "@/lib/page-title";
 import type { MapRoute, PlaceType } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  indexRegions,
+  regionCodes,
+  visitedRegionIndexes,
+  type RegionFeature,
+} from "@/lib/visited-regions";
 
 // Basemap defaults to OpenFreeMap — a free, keyless, no-watermark vector map.
 // Override per build with:
@@ -77,6 +83,11 @@ const DETAIL_ZOOM = 7;
 const PHOTO_THUMB_ZOOM = 9;
 const PHOTO_ICON_SIZE = 128; // 2x the largest on-screen size, for retina crispness
 const THUMB_LOAD_CONCURRENCY = 6;
+
+// Country fills hand over to province / state fills around city zoom. The
+// province boundaries are a few megabytes, so they load lazily the first time
+// the camera gets close enough to read them.
+const PROVINCE_ZOOM = 4.5;
 
 interface StopPoint {
   point: LonLat;
@@ -123,6 +134,8 @@ interface MapColors {
   hotel: string;
   place: string;
   photo: string;
+  /** Visited country / province fills; follows the active palette. */
+  visited: string;
   stroke: string;
   label: string;
 }
@@ -137,6 +150,7 @@ function readMapColors(dark: boolean): MapColors {
     hotel: read("--map-hotel", dark ? "#d98a70" : "#c66b4e"),
     place: read("--map-place", dark ? "#7aa2f7" : "#2563eb"),
     photo: read("--map-photo", dark ? "#a78bfa" : "#7c3aed"),
+    visited: read("--primary", dark ? "#72c7c3" : "#245b64"),
     stroke: read("--background", dark ? "#12161b" : "#f6f7f8"),
     label: read("--foreground", dark ? "#e8edf2" : "#20252b"),
   };
@@ -153,6 +167,10 @@ function applyMapColors(map: MLMap, colors: MapColors) {
 
   paint("flights-line", "line-color", colors.flight);
   paint("ground-line", "line-color", colors.ground);
+  paint("visited-country-fill", "fill-color", colors.visited);
+  paint("visited-country-line", "line-color", colors.visited);
+  paint("visited-province-fill", "fill-color", colors.visited);
+  paint("visited-province-line", "line-color", colors.visited);
   paint("stop-clusters-point", "circle-color", colors.flight);
   paint("stop-clusters-point", "circle-stroke-color", colors.stroke);
   paint("stops-point", "circle-color", colors.flight);
@@ -330,6 +348,12 @@ export default function MapPage() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [routesOpen, setRoutesOpen] = useState(false);
   const [year, setYear] = useState<number | "all">("all");
+  // Visited-area boundaries (Natural Earth) load lazily; the toggle controls
+  // whether the fills are drawn at all.
+  const [showVisited, setShowVisited] = useState(true);
+  const [countriesGeo, setCountriesGeo] = useState<RegionFeature[] | null>(null);
+  const [provincesGeo, setProvincesGeo] = useState<RegionFeature[] | null>(null);
+  const provincesRequestedRef = useRef(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["map-routes"],
@@ -401,6 +425,87 @@ export default function MapPage() {
     !isLoading &&
     !isError &&
     (routes.length > 0 || hotels.length > 0 || places.length > 0 || photos.length > 0);
+
+  // Every geolocated point the map already knows about. The year filter runs
+  // before this, so the visited-area highlight follows the selected year.
+  const visitedPoints = useMemo<LonLat[]>(() => {
+    const points: LonLat[] = [];
+    for (const route of routes) {
+      const origin = pointOf(route.origin.code, route.origin.lat, route.origin.lon);
+      const destination = pointOf(
+        route.destination.code,
+        route.destination.lat,
+        route.destination.lon,
+      );
+      if (origin) points.push(origin);
+      if (destination) points.push(destination);
+    }
+    for (const hotel of hotels) points.push([hotel.lon, hotel.lat]);
+    for (const place of places) points.push([place.lon, place.lat]);
+    for (const photo of photos) points.push([photo.lon, photo.lat]);
+    return points;
+  }, [routes, hotels, places, photos]);
+
+  const countryIndex = useMemo(
+    () => (countriesGeo ? indexRegions(countriesGeo) : null),
+    [countriesGeo],
+  );
+  const provinceIndex = useMemo(
+    () => (provincesGeo ? indexRegions(provincesGeo) : null),
+    [provincesGeo],
+  );
+  const visitedCountryIndexes = useMemo(
+    () => (countryIndex ? visitedRegionIndexes(visitedPoints, countryIndex) : new Set<number>()),
+    [countryIndex, visitedPoints],
+  );
+  const visitedCountries = useMemo(
+    () =>
+      countryIndex
+        ? [...visitedCountryIndexes].map((index) => countryIndex.features[index]!)
+        : [],
+    [countryIndex, visitedCountryIndexes],
+  );
+  const visitedProvinces = useMemo(() => {
+    if (!provinceIndex || !countryIndex) return [];
+    // Scope the (much larger) province collection to countries with a visit.
+    const codes = regionCodes(countryIndex, visitedCountryIndexes);
+    if (codes.size === 0) return [];
+    const indexes = visitedRegionIndexes(visitedPoints, provinceIndex, codes);
+    return [...indexes].map((index) => provinceIndex.features[index]!);
+  }, [provinceIndex, countryIndex, visitedCountryIndexes, visitedPoints]);
+
+  // Country boundaries load as soon as the map has data; provinces load the
+  // first time the camera reaches city zoom (or the layer is switched on there).
+  useEffect(() => {
+    if (!showMap) return;
+    let cancelled = false;
+    void fetch("/geo/countries.geojson")
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error("boundaries")),
+      )
+      .then((data: { features?: RegionFeature[] }) => {
+        if (!cancelled) setCountriesGeo(data.features ?? []);
+      })
+      .catch(() => {
+        // The highlight is optional: points and lines still render without it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showMap]);
+
+  const loadProvinces = useCallback(() => {
+    if (provincesRequestedRef.current) return;
+    provincesRequestedRef.current = true;
+    void fetch("/geo/admin1.geojson")
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error("boundaries")),
+      )
+      .then((data: { features?: RegionFeature[] }) => setProvincesGeo(data.features ?? []))
+      .catch(() => {
+        // Country fills stay visible; province detail is best-effort.
+      });
+  }, []);
 
   // Latest photos for the once-bound map handlers (moveend thumbnail pump).
   const photosRef = useRef(photos);
@@ -550,6 +655,20 @@ export default function MapPage() {
       setReady(false);
     };
   }, [showMap, pumpPhotoThumbs]);
+
+  // Province boundaries are heavy enough to fetch only when they can be read.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!showVisited || !countriesGeo || !map || !ready) return;
+    const maybeLoad = () => {
+      if (map.getZoom() >= PROVINCE_ZOOM) loadProvinces();
+    };
+    maybeLoad();
+    map.on("zoomend", maybeLoad);
+    return () => {
+      map.off("zoomend", maybeLoad);
+    };
+  }, [showVisited, countriesGeo, ready, loadProvinces]);
 
   // Swap the basemap when the colour theme changes.
   useEffect(() => {
@@ -777,10 +896,100 @@ export default function MapPage() {
       }));
       const photoData = { type: "FeatureCollection" as const, features: photoFeatures };
 
+      // Visited-area fills sit beneath the routes and points, so they never
+      // steal a click from a stop.
+      const visitedCountryData = {
+        type: "FeatureCollection" as const,
+        features: showVisited ? visitedCountries : [],
+      };
+      const visitedProvinceData = {
+        type: "FeatureCollection" as const,
+        features: showVisited ? visitedProvinces : [],
+      };
+
       const dark = isDarkTheme(themeRef.current);
       const colors = readMapColors(dark);
 
       if (!map.getSource("flights")) {
+        // Visited boundaries are added first so every route and point layer
+        // stays above them in the paint order.
+        map.addSource("visited-countries", {
+          type: "geojson",
+          data: visitedCountryData,
+        });
+        map.addSource("visited-provinces", {
+          type: "geojson",
+          data: visitedProvinceData,
+        });
+        map.addLayer({
+          id: "visited-country-fill",
+          type: "fill",
+          source: "visited-countries",
+          paint: {
+            "fill-color": colors.visited,
+            // Strongest at world / country zoom, then hands over to provinces.
+            "fill-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              2,
+              0.16,
+              5,
+              0.12,
+              7,
+              0.02,
+            ],
+          },
+        });
+        map.addLayer({
+          id: "visited-country-line",
+          type: "line",
+          source: "visited-countries",
+          paint: {
+            "line-color": colors.visited,
+            "line-width": 0.8,
+            "line-opacity": ["interpolate", ["linear"], ["zoom"], 2, 0.5, 7, 0.1],
+          },
+        });
+        map.addLayer({
+          id: "visited-province-fill",
+          type: "fill",
+          source: "visited-provinces",
+          paint: {
+            "fill-color": colors.visited,
+            "fill-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              PROVINCE_ZOOM,
+              0,
+              5.5,
+              0.16,
+              10,
+              0.1,
+            ],
+          },
+        });
+        map.addLayer({
+          id: "visited-province-line",
+          type: "line",
+          source: "visited-provinces",
+          paint: {
+            "line-color": colors.visited,
+            "line-width": 0.7,
+            "line-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              PROVINCE_ZOOM,
+              0,
+              5.5,
+              0.4,
+              10,
+              0.22,
+            ],
+          },
+        });
         // promoteId lets feature-state drive the hover highlight without a
         // second source: the route id is the feature id.
         map.addSource("flights", {
@@ -1174,6 +1383,8 @@ export default function MapPage() {
           });
         }
       } else {
+        (map.getSource("visited-countries") as GeoJSONSource).setData(visitedCountryData);
+        (map.getSource("visited-provinces") as GeoJSONSource).setData(visitedProvinceData);
         (map.getSource("flights") as GeoJSONSource).setData(flightData);
         (map.getSource("ground") as GeoJSONSource).setData(groundData);
         (map.getSource("stop-clusters") as GeoJSONSource).setData(clusterData);
@@ -1236,7 +1447,7 @@ export default function MapPage() {
     return () => {
       map.off("style.load", draw);
     };
-  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs]);
+  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvinces]);
 
   const selectedRoute = routes.find((route) => route.id === selectedRouteId);
   const selectedHotel = hotels.find((hotel) => hotel.id === selectedHotelId);
@@ -1439,6 +1650,38 @@ export default function MapPage() {
                           {t(item.key)}
                         </button>
                       ))}
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-border/70 px-1 pt-1.5">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 text-xs font-medium">
+                          <span
+                            aria-hidden
+                            className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-primary/25 ring-1 ring-primary/50"
+                          />
+                          {t("map.visitedRange")}
+                        </p>
+                        <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
+                          {t("map.visitedRangeHint")}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={showVisited}
+                        aria-label={t("map.visitedRange")}
+                        onClick={() => setShowVisited((visible) => !visible)}
+                        className={cn(
+                          "relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
+                          showVisited ? "bg-primary" : "bg-muted",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition-[left] duration-200",
+                            showVisited ? "left-[1.125rem]" : "left-0.5",
+                          )}
+                        />
+                      </button>
                     </div>
                   </div>
                 ) : null}

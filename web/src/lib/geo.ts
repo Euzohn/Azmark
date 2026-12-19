@@ -5,6 +5,69 @@ const toDeg = (rad: number) => (rad * 180) / Math.PI;
 
 export type LonLat = [number, number];
 
+/** `[minLon, minLat, maxLon, maxLat]` — cheap pre-filter for point-in-polygon. */
+export type BBox = [number, number, number, number];
+
+export type Ring = [number, number][];
+
+export type PolygonGeometry =
+  | { type: "Polygon"; coordinates: Ring[] }
+  | { type: "MultiPolygon"; coordinates: Ring[][] };
+
+/** Bounding box of a polygon / multipolygon, ignoring holes (outer rings only). */
+export function geometryBBox(geometry: PolygonGeometry): BBox {
+  let minLon = Infinity;
+  let minLat = Infinity;
+  let maxLon = -Infinity;
+  let maxLat = -Infinity;
+  const rings =
+    geometry.type === "Polygon" ? [geometry.coordinates[0]] : geometry.coordinates.map((p) => p[0]);
+  for (const ring of rings) {
+    for (const [lon, lat] of ring ?? []) {
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+  }
+  return [minLon, minLat, maxLon, maxLat];
+}
+
+export function pointInBBox(point: LonLat, bbox: BBox): boolean {
+  const [lon, lat] = point;
+  return lon >= bbox[0] && lon <= bbox[2] && lat >= bbox[1] && lat <= bbox[3];
+}
+
+/**
+ * Ray-casting test (planar lon/lat, adequate for highlighting boundaries).
+ * Rings need not be closed; the last point connects back to the first.
+ */
+export function pointInRing(point: LonLat, ring: Ring): boolean {
+  const [x, y] = point;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, yi] = ring[i]!;
+    const [xj, yj] = ring[j]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** True when the point lies inside the outer ring and outside every hole. */
+export function pointInPolygon(point: LonLat, polygon: Ring[]): boolean {
+  const [outer, ...holes] = polygon;
+  if (!outer || !pointInRing(point, outer)) return false;
+  return holes.every((hole) => !pointInRing(point, hole));
+}
+
+export function pointInGeometry(point: LonLat, geometry: PolygonGeometry): boolean {
+  return geometry.type === "Polygon"
+    ? pointInPolygon(point, geometry.coordinates)
+    : geometry.coordinates.some((polygon) => pointInPolygon(point, polygon));
+}
+
 export function haversineKm(a: LonLat, b: LonLat): number {
   const [lon1, lat1] = a.map(toRad) as [number, number];
   const [lon2, lat2] = b.map(toRad) as [number, number];

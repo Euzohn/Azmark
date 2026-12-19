@@ -8,7 +8,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { clusterByDistance, haversineKm } from "./geo.ts";
+import {
+  clusterByDistance,
+  geometryBBox,
+  haversineKm,
+  pointInGeometry,
+  pointInPolygon,
+  pointInRing,
+  type Ring,
+} from "./geo.ts";
 
 const beijingSouth = { id: "北京南", point: [116.372, 39.863] as [number, number] };
 const beijingWest = { id: "北京西", point: [116.315, 39.894] as [number, number] };
@@ -51,4 +59,69 @@ test("clusterByDistance is deterministic for a given input order", () => {
 
 test("clusterByDistance handles an empty list", () => {
   assert.deepEqual(clusterByDistance([], 45), []);
+});
+
+const square: Ring = [
+  [0, 0],
+  [10, 0],
+  [10, 10],
+  [0, 10],
+];
+
+test("pointInRing uses ray casting on open rings", () => {
+  assert.equal(pointInRing([5, 5], square), true);
+  assert.equal(pointInRing([15, 5], square), false);
+  assert.equal(pointInRing([-1, 5], square), false);
+});
+
+test("pointInPolygon excludes holes", () => {
+  const withHole: Ring[] = [
+    square,
+    [
+      [2, 2],
+      [2, 8],
+      [8, 8],
+      [8, 2],
+    ],
+  ];
+  assert.equal(pointInPolygon([1, 1], withHole), true);
+  assert.equal(pointInPolygon([5, 5], withHole), false);
+});
+
+test("pointInGeometry handles multipolygons", () => {
+  const multi = {
+    type: "MultiPolygon" as const,
+    coordinates: [
+      [square],
+      [
+        [
+          [20, 20],
+          [30, 20],
+          [30, 30],
+          [20, 30],
+        ],
+      ],
+    ] satisfies Ring[][],
+  };
+  assert.equal(pointInGeometry([5, 5], multi), true);
+  assert.equal(pointInGeometry([25, 25], multi), true);
+  assert.equal(pointInGeometry([15, 15], multi), false);
+});
+
+test("geometryBBox spans every outer ring", () => {
+  const multi = {
+    type: "MultiPolygon" as const,
+    coordinates: [
+      [square],
+      [
+        [
+          [20, 20],
+          [30, 20],
+          [30, 30],
+          [20, 30],
+        ],
+      ],
+    ] satisfies Ring[][],
+  };
+  assert.deepEqual(geometryBBox(multi), [0, 0, 30, 30]);
 });
