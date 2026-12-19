@@ -62,6 +62,9 @@ const ATTRIBUTION =
 
 type LayerFilter = "all" | "flights" | "ground" | "places" | "hotels" | "photos";
 
+/** Visited-area detail: follow the zoom, or pin one administrative level. */
+type VisitedScale = "auto" | "country" | "province";
+
 // Colours mirror the map layers, so the filter row doubles as a legend.
 const LAYER_FILTERS = [
   { value: "all", key: "map.layers.all" },
@@ -84,10 +87,17 @@ const PHOTO_THUMB_ZOOM = 9;
 const PHOTO_ICON_SIZE = 128; // 2x the largest on-screen size, for retina crispness
 const THUMB_LOAD_CONCURRENCY = 6;
 
-// Country fills hand over to province / state fills around city zoom. The
-// province boundaries are a few megabytes, so they load lazily the first time
-// the camera gets close enough to read them.
-const PROVINCE_ZOOM = 4.5;
+const VISITED_SCALES = [
+  { value: "auto", key: "map.visitedScaleAuto" },
+  { value: "country", key: "map.visitedScaleCountry" },
+  { value: "province", key: "map.visitedScaleProvince" },
+] as const satisfies readonly { value: VisitedScale; key: string }[];
+
+// Country fills hand over to province / state fills as the camera approaches
+// city zoom. The province boundaries are a few megabytes, so they load lazily
+// the first time the camera gets close enough to read them.
+const PROVINCE_ZOOM = 3.5;
+const PROVINCE_FULL_ZOOM = 5;
 
 interface StopPoint {
   point: LonLat;
@@ -185,6 +195,88 @@ function applyMapColors(map: MLMap, colors: MapColors) {
   paint("stop-clusters-label", "text-halo-color", colors.stroke);
   paint("stops-label", "text-color", colors.label);
   paint("stops-label", "text-halo-color", colors.stroke);
+}
+
+// Opacity ramps for the automatic hand-over: countries stay strongest at world
+// zoom and fade out where provinces become readable.
+const COUNTRY_FILL_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  2,
+  0.18,
+  PROVINCE_ZOOM,
+  0.14,
+  PROVINCE_FULL_ZOOM,
+  0,
+];
+const COUNTRY_LINE_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  2,
+  0.55,
+  PROVINCE_FULL_ZOOM,
+  0.05,
+];
+const PROVINCE_FILL_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  PROVINCE_ZOOM,
+  0,
+  PROVINCE_FULL_ZOOM,
+  0.18,
+  10,
+  0.1,
+];
+const PROVINCE_LINE_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  PROVINCE_ZOOM,
+  0,
+  PROVINCE_FULL_ZOOM,
+  0.45,
+  10,
+  0.22,
+];
+
+/**
+ * Paint the visited boundaries for the selected detail level. "auto" keeps the
+ * zoom ramp; the pinned levels stay readable at any zoom, so a user who wants
+ * provinces does not have to zoom in first.
+ */
+function applyVisitedScale(map: MLMap, scale: VisitedScale) {
+  const set = (
+    layer: string,
+    property: "fill-opacity" | "line-opacity",
+    value: number | ExpressionSpecification,
+  ) => {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, property, value);
+  };
+  const country = scale !== "province";
+  const province = scale !== "country";
+  set(
+    "visited-country-fill",
+    "fill-opacity",
+    country ? (scale === "country" ? 0.2 : COUNTRY_FILL_AUTO) : 0,
+  );
+  set(
+    "visited-country-line",
+    "line-opacity",
+    country ? (scale === "country" ? 0.55 : COUNTRY_LINE_AUTO) : 0,
+  );
+  set(
+    "visited-province-fill",
+    "fill-opacity",
+    province ? (scale === "province" ? 0.2 : PROVINCE_FILL_AUTO) : 0,
+  );
+  set(
+    "visited-province-line",
+    "line-opacity",
+    province ? (scale === "province" ? 0.5 : PROVINCE_LINE_AUTO) : 0,
+  );
 }
 
 function pointOf(code: string | null, lat: number | null, lon: number | null): LonLat | null {
@@ -349,8 +441,9 @@ export default function MapPage() {
   const [routesOpen, setRoutesOpen] = useState(false);
   const [year, setYear] = useState<number | "all">("all");
   // Visited-area boundaries (Natural Earth) load lazily; the toggle controls
-  // whether the fills are drawn at all.
+  // whether the fills are drawn at all, the scale pins country vs province.
   const [showVisited, setShowVisited] = useState(true);
+  const [visitedScale, setVisitedScale] = useState<VisitedScale>("auto");
   const [countriesGeo, setCountriesGeo] = useState<RegionFeature[] | null>(null);
   const [provincesGeo, setProvincesGeo] = useState<RegionFeature[] | null>(null);
   const provincesRequestedRef = useRef(false);
@@ -661,14 +754,22 @@ export default function MapPage() {
     const map = mapRef.current;
     if (!showVisited || !countriesGeo || !map || !ready) return;
     const maybeLoad = () => {
-      if (map.getZoom() >= PROVINCE_ZOOM) loadProvinces();
+      if (visitedScale === "province" || map.getZoom() >= PROVINCE_ZOOM) loadProvinces();
     };
     maybeLoad();
     map.on("zoomend", maybeLoad);
     return () => {
       map.off("zoomend", maybeLoad);
     };
-  }, [showVisited, countriesGeo, ready, loadProvinces]);
+  }, [showVisited, countriesGeo, ready, visitedScale, loadProvinces]);
+
+  // Pin (or release) the visited-area detail level without re-uploading the
+  // boundary data.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    applyVisitedScale(map, visitedScale);
+  }, [visitedScale, ready]);
 
   // Swap the basemap when the colour theme changes.
   useEffect(() => {
@@ -928,17 +1029,7 @@ export default function MapPage() {
           paint: {
             "fill-color": colors.visited,
             // Strongest at world / country zoom, then hands over to provinces.
-            "fill-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              2,
-              0.16,
-              5,
-              0.12,
-              7,
-              0.02,
-            ],
+            "fill-opacity": COUNTRY_FILL_AUTO,
           },
         });
         map.addLayer({
@@ -948,7 +1039,7 @@ export default function MapPage() {
           paint: {
             "line-color": colors.visited,
             "line-width": 0.8,
-            "line-opacity": ["interpolate", ["linear"], ["zoom"], 2, 0.5, 7, 0.1],
+            "line-opacity": COUNTRY_LINE_AUTO,
           },
         });
         map.addLayer({
@@ -957,17 +1048,7 @@ export default function MapPage() {
           source: "visited-provinces",
           paint: {
             "fill-color": colors.visited,
-            "fill-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              PROVINCE_ZOOM,
-              0,
-              5.5,
-              0.16,
-              10,
-              0.1,
-            ],
+            "fill-opacity": PROVINCE_FILL_AUTO,
           },
         });
         map.addLayer({
@@ -977,17 +1058,7 @@ export default function MapPage() {
           paint: {
             "line-color": colors.visited,
             "line-width": 0.7,
-            "line-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              PROVINCE_ZOOM,
-              0,
-              5.5,
-              0.4,
-              10,
-              0.22,
-            ],
+            "line-opacity": PROVINCE_LINE_AUTO,
           },
         });
         // promoteId lets feature-state drive the hover highlight without a
@@ -1651,37 +1722,63 @@ export default function MapPage() {
                         </button>
                       ))}
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-border/70 px-1 pt-1.5">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 text-xs font-medium">
-                          <span
-                            aria-hidden
-                            className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-primary/25 ring-1 ring-primary/50"
-                          />
-                          {t("map.visitedRange")}
-                        </p>
-                        <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
-                          {t("map.visitedRangeHint")}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={showVisited}
-                        aria-label={t("map.visitedRange")}
-                        onClick={() => setShowVisited((visible) => !visible)}
-                        className={cn(
-                          "relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
-                          showVisited ? "bg-primary" : "bg-muted",
-                        )}
-                      >
-                        <span
+                    <div className="mt-1.5 border-t border-border/70 px-1 pt-1.5">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 text-xs font-medium">
+                            <span
+                              aria-hidden
+                              className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-primary/25 ring-1 ring-primary/50"
+                            />
+                            {t("map.visitedRange")}
+                          </p>
+                          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
+                            {t("map.visitedRangeHint")}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={showVisited}
+                          aria-label={t("map.visitedRange")}
+                          onClick={() => setShowVisited((visible) => !visible)}
                           className={cn(
-                            "absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition-[left] duration-200",
-                            showVisited ? "left-[1.125rem]" : "left-0.5",
+                            "relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
+                            showVisited ? "bg-primary" : "bg-muted",
                           )}
-                        />
-                      </button>
+                        >
+                          <span
+                            className={cn(
+                              "absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition-[left] duration-200",
+                              showVisited ? "left-[1.125rem]" : "left-0.5",
+                            )}
+                          />
+                        </button>
+                      </div>
+                      {showVisited ? (
+                        <div
+                          role="group"
+                          aria-label={t("map.visitedScale")}
+                          className="mt-2 grid grid-cols-3 gap-0.5 rounded-full bg-muted/80 p-0.5"
+                        >
+                          {VISITED_SCALES.map((item) => (
+                            <button
+                              key={item.value}
+                              type="button"
+                              onClick={() => setVisitedScale(item.value)}
+                              aria-pressed={visitedScale === item.value}
+                              className={cn(
+                                "h-6 cursor-pointer rounded-full text-[11px] font-medium transition-colors duration-200",
+                                visitedScale === item.value
+                                  ? "bg-card text-foreground shadow-sm"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {t(item.key)}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
