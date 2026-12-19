@@ -99,6 +99,10 @@ const VISITED_SCALES = [
 const PROVINCE_ZOOM = 3.5;
 const PROVINCE_FULL_ZOOM = 5;
 
+// Bump when the committed boundary data changes: the files are served from
+// unversioned URLs, and browsers may hold an old copy until revalidation.
+const GEO_VERSION = "2";
+
 interface StopPoint {
   point: LonLat;
   label: string;
@@ -572,7 +576,7 @@ export default function MapPage() {
   useEffect(() => {
     if (!showMap) return;
     let cancelled = false;
-    void fetch("/geo/countries.geojson")
+    void fetch(`/geo/countries.geojson?v=${GEO_VERSION}`)
       .then((response) =>
         response.ok ? response.json() : Promise.reject(new Error("boundaries")),
       )
@@ -590,7 +594,7 @@ export default function MapPage() {
   const loadProvinces = useCallback(() => {
     if (provincesRequestedRef.current) return;
     provincesRequestedRef.current = true;
-    void fetch("/geo/admin1.geojson")
+    void fetch(`/geo/admin1.geojson?v=${GEO_VERSION}`)
       .then((response) =>
         response.ok ? response.json() : Promise.reject(new Error("boundaries")),
       )

@@ -26,13 +26,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Boundary GeoJSON is generated data, not a hashed build asset: cache it for
-  // a week so the 4.6 MB province file is not re-downloaded on every visit.
+  // Boundary GeoJSON is generated data, not a hashed build asset. Revalidate
+  // on every load (304s are cheap) so a data update is not stuck behind a
+  // long browser cache; the map's fetch also carries a version query.
   async headers() {
     return [
       {
         source: "/geo/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }],
       },
     ];
   },
