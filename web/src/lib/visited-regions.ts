@@ -23,6 +23,8 @@ export interface RegionProperties {
   name_zh?: string | null;
   /** ISO 3166-2 code for first-level regions, when Natural Earth has one. */
   iso?: string | null;
+  /** Province name for China city-level regions. */
+  province?: string | null;
 }
 
 export interface RegionFeature {

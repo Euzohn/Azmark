@@ -63,7 +63,7 @@ const ATTRIBUTION =
 type LayerFilter = "all" | "flights" | "ground" | "places" | "hotels" | "photos";
 
 /** Visited-area detail: follow the zoom, or pin one administrative level. */
-type VisitedScale = "auto" | "country" | "province";
+type VisitedScale = "auto" | "country" | "province" | "city";
 
 // Colours mirror the map layers, so the filter row doubles as a legend.
 const LAYER_FILTERS = [
@@ -91,17 +91,21 @@ const VISITED_SCALES = [
   { value: "auto", key: "map.visitedScaleAuto" },
   { value: "country", key: "map.visitedScaleCountry" },
   { value: "province", key: "map.visitedScaleProvince" },
+  { value: "city", key: "map.visitedScaleCity" },
 ] as const satisfies readonly { value: VisitedScale; key: string }[];
 
 // Country fills hand over to province / state fills as the camera approaches
-// city zoom. The province boundaries are a few megabytes, so they load lazily
-// the first time the camera gets close enough to read them.
+// city zoom, and province fills hand over to city fills (China) once streets
+// appear. Both boundary files are a few megabytes, so they load lazily the
+// first time the camera gets close enough to read them.
 const PROVINCE_ZOOM = 3.5;
 const PROVINCE_FULL_ZOOM = 5;
+const CITY_ZOOM = 6.5;
+const CITY_FULL_ZOOM = 8.5;
 
 // Bump when the committed boundary data changes: the files are served from
 // unversioned URLs, and browsers may hold an old copy until revalidation.
-const GEO_VERSION = "2";
+const GEO_VERSION = "3";
 
 interface StopPoint {
   point: LonLat;
@@ -231,8 +235,8 @@ const PROVINCE_FILL_AUTO: ExpressionSpecification = [
   0,
   PROVINCE_FULL_ZOOM,
   0.18,
-  10,
-  0.1,
+  9,
+  0.07,
 ];
 const PROVINCE_LINE_AUTO: ExpressionSpecification = [
   "interpolate",
@@ -242,14 +246,36 @@ const PROVINCE_LINE_AUTO: ExpressionSpecification = [
   0,
   PROVINCE_FULL_ZOOM,
   0.45,
-  10,
+  9,
+  0.25,
+];
+const CITY_FILL_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  CITY_ZOOM,
+  0,
+  CITY_FULL_ZOOM,
   0.22,
+  13,
+  0.14,
+];
+const CITY_LINE_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  CITY_ZOOM,
+  0,
+  CITY_FULL_ZOOM,
+  0.5,
+  13,
+  0.3,
 ];
 
 /**
  * Paint the visited boundaries for the selected detail level. "auto" keeps the
- * zoom ramp; the pinned levels stay readable at any zoom, so a user who wants
- * provinces does not have to zoom in first.
+ * zoom ramps; the pinned levels stay readable at any zoom, so a user who wants
+ * provinces or cities does not have to zoom in first.
  */
 function applyVisitedScale(map: MLMap, scale: VisitedScale) {
   const set = (
@@ -259,8 +285,9 @@ function applyVisitedScale(map: MLMap, scale: VisitedScale) {
   ) => {
     if (map.getLayer(layer)) map.setPaintProperty(layer, property, value);
   };
-  const country = scale !== "province";
-  const province = scale !== "country";
+  const country = scale !== "province" && scale !== "city";
+  const province = scale !== "country" && scale !== "city";
+  const city = scale !== "country" && scale !== "province";
   set(
     "visited-country-fill",
     "fill-opacity",
@@ -280,6 +307,16 @@ function applyVisitedScale(map: MLMap, scale: VisitedScale) {
     "visited-province-line",
     "line-opacity",
     province ? (scale === "province" ? 0.5 : PROVINCE_LINE_AUTO) : 0,
+  );
+  set(
+    "visited-city-fill",
+    "fill-opacity",
+    city ? (scale === "city" ? 0.22 : CITY_FILL_AUTO) : 0,
+  );
+  set(
+    "visited-city-line",
+    "line-opacity",
+    city ? (scale === "city" ? 0.5 : CITY_LINE_AUTO) : 0,
   );
 }
 
@@ -450,7 +487,9 @@ export default function MapPage() {
   const [visitedScale, setVisitedScale] = useState<VisitedScale>("auto");
   const [countriesGeo, setCountriesGeo] = useState<RegionFeature[] | null>(null);
   const [provincesGeo, setProvincesGeo] = useState<RegionFeature[] | null>(null);
+  const [citiesGeo, setCitiesGeo] = useState<RegionFeature[] | null>(null);
   const provincesRequestedRef = useRef(false);
+  const citiesRequestedRef = useRef(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["map-routes"],
@@ -570,6 +609,17 @@ export default function MapPage() {
     const indexes = visitedRegionIndexes(visitedPoints, provinceIndex, codes);
     return [...indexes].map((index) => provinceIndex.features[index]!);
   }, [provinceIndex, countryIndex, visitedCountryIndexes, visitedPoints]);
+  const cityIndex = useMemo(
+    () => (citiesGeo ? indexRegions(citiesGeo) : null),
+    [citiesGeo],
+  );
+  const visitedCities = useMemo(() => {
+    if (!cityIndex) return [];
+    // The city collection only covers China, so there is no country to scope
+    // by; its handful of polygons are cheap to test directly.
+    const indexes = visitedRegionIndexes(visitedPoints, cityIndex);
+    return [...indexes].map((index) => cityIndex.features[index]!);
+  }, [cityIndex, visitedPoints]);
 
   // Country boundaries load as soon as the map has data; provinces load the
   // first time the camera reaches city zoom (or the layer is switched on there).
@@ -601,6 +651,19 @@ export default function MapPage() {
       .then((data: { features?: RegionFeature[] }) => setProvincesGeo(data.features ?? []))
       .catch(() => {
         // Country fills stay visible; province detail is best-effort.
+      });
+  }, []);
+
+  const loadCities = useCallback(() => {
+    if (citiesRequestedRef.current) return;
+    citiesRequestedRef.current = true;
+    void fetch(`/geo/cn-cities.geojson?v=${GEO_VERSION}`)
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error("boundaries")),
+      )
+      .then((data: { features?: RegionFeature[] }) => setCitiesGeo(data.features ?? []))
+      .catch(() => {
+        // Province fills stay visible; city detail is best-effort.
       });
   }, []);
 
@@ -702,6 +765,12 @@ export default function MapPage() {
     tRef.current = t;
   }, [t]);
 
+  // Keep the pinned detail level available to the redraw (style swaps).
+  const visitedScaleRef = useRef<VisitedScale>("auto");
+  useEffect(() => {
+    visitedScaleRef.current = visitedScale;
+  }, [visitedScale]);
+
   // Keep the layer filter available to the draw effect.
   useEffect(() => {
     layerRef.current = layer;
@@ -753,19 +822,22 @@ export default function MapPage() {
     };
   }, [showMap, pumpPhotoThumbs]);
 
-  // Province boundaries are heavy enough to fetch only when they can be read.
+  // Province and city boundaries are heavy enough to fetch only when they can
+  // be read (or when the user pins that level).
   useEffect(() => {
     const map = mapRef.current;
     if (!showVisited || !countriesGeo || !map || !ready) return;
     const maybeLoad = () => {
-      if (visitedScale === "province" || map.getZoom() >= PROVINCE_ZOOM) loadProvinces();
+      const zoom = map.getZoom();
+      if (visitedScale === "province" || zoom >= PROVINCE_ZOOM) loadProvinces();
+      if (visitedScale === "city" || zoom >= CITY_ZOOM) loadCities();
     };
     maybeLoad();
     map.on("zoomend", maybeLoad);
     return () => {
       map.off("zoomend", maybeLoad);
     };
-  }, [showVisited, countriesGeo, ready, visitedScale, loadProvinces]);
+  }, [showVisited, countriesGeo, ready, visitedScale, loadProvinces, loadCities]);
 
   // Pin (or release) the visited-area detail level without re-uploading the
   // boundary data.
@@ -1011,6 +1083,10 @@ export default function MapPage() {
         type: "FeatureCollection" as const,
         features: showVisited ? visitedProvinces : [],
       };
+      const visitedCityData = {
+        type: "FeatureCollection" as const,
+        features: showVisited ? visitedCities : [],
+      };
 
       const dark = isDarkTheme(themeRef.current);
       const colors = readMapColors(dark);
@@ -1025,6 +1101,10 @@ export default function MapPage() {
         map.addSource("visited-provinces", {
           type: "geojson",
           data: visitedProvinceData,
+        });
+        map.addSource("visited-cities", {
+          type: "geojson",
+          data: visitedCityData,
         });
         map.addLayer({
           id: "visited-country-fill",
@@ -1063,6 +1143,25 @@ export default function MapPage() {
             "line-color": colors.visited,
             "line-width": 0.7,
             "line-opacity": PROVINCE_LINE_AUTO,
+          },
+        });
+        map.addLayer({
+          id: "visited-city-fill",
+          type: "fill",
+          source: "visited-cities",
+          paint: {
+            "fill-color": colors.visited,
+            "fill-opacity": CITY_FILL_AUTO,
+          },
+        });
+        map.addLayer({
+          id: "visited-city-line",
+          type: "line",
+          source: "visited-cities",
+          paint: {
+            "line-color": colors.visited,
+            "line-width": 0.6,
+            "line-opacity": CITY_LINE_AUTO,
           },
         });
         // promoteId lets feature-state drive the hover highlight without a
@@ -1460,6 +1559,7 @@ export default function MapPage() {
       } else {
         (map.getSource("visited-countries") as GeoJSONSource).setData(visitedCountryData);
         (map.getSource("visited-provinces") as GeoJSONSource).setData(visitedProvinceData);
+        (map.getSource("visited-cities") as GeoJSONSource).setData(visitedCityData);
         (map.getSource("flights") as GeoJSONSource).setData(flightData);
         (map.getSource("ground") as GeoJSONSource).setData(groundData);
         (map.getSource("stop-clusters") as GeoJSONSource).setData(clusterData);
@@ -1470,6 +1570,9 @@ export default function MapPage() {
       }
 
       applyMapColors(map, colors);
+      // Re-apply the pinned detail level: a style swap re-adds the visited
+      // layers with the automatic zoom ramps.
+      applyVisitedScale(map, visitedScaleRef.current);
 
       // Fit view from the year-filtered dataset (not the layer-filtered view)
       // so toggling layers never jumps the camera, while switching years —
@@ -1522,7 +1625,7 @@ export default function MapPage() {
     return () => {
       map.off("style.load", draw);
     };
-  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvinces]);
+  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvinces, visitedCities]);
 
   const selectedRoute = routes.find((route) => route.id === selectedRouteId);
   const selectedHotel = hotels.find((hotel) => hotel.id === selectedHotelId);
@@ -1763,7 +1866,7 @@ export default function MapPage() {
                         <div
                           role="group"
                           aria-label={t("map.visitedScale")}
-                          className="mt-2 grid grid-cols-3 gap-0.5 rounded-full bg-muted/80 p-0.5"
+                          className="mt-2 grid grid-cols-4 gap-0.5 rounded-full bg-muted/80 p-0.5"
                         >
                           {VISITED_SCALES.map((item) => (
                             <button
