@@ -95,13 +95,14 @@ const VISITED_SCALES = [
 ] as const satisfies readonly { value: VisitedScale; key: string }[];
 
 // Country fills hand over to province / state fills as the camera approaches
-// city zoom, and province fills hand over to city fills (China) once streets
-// appear. Both boundary files are a few megabytes, so they load lazily the
-// first time the camera gets close enough to read them.
+// city zoom; Chinese provinces then hand over to city fills (the city dataset
+// covers China only, so elsewhere provinces remain the finest level). Both
+// boundary files are a few megabytes, so they load lazily the first time the
+// camera gets close enough to read them.
 const PROVINCE_ZOOM = 3.5;
 const PROVINCE_FULL_ZOOM = 5;
-const CITY_ZOOM = 6.5;
-const CITY_FULL_ZOOM = 8.5;
+const CITY_ZOOM = 5.5;
+const CITY_FULL_ZOOM = 7.5;
 
 // Bump when the committed boundary data changes: the files are served from
 // unversioned URLs, and browsers may hold an old copy until revalidation.
@@ -227,6 +228,7 @@ const COUNTRY_LINE_AUTO: ExpressionSpecification = [
   PROVINCE_FULL_ZOOM,
   0.05,
 ];
+// Provinces outside China: fade in with the country hand-over and stay.
 const PROVINCE_FILL_AUTO: ExpressionSpecification = [
   "interpolate",
   ["linear"],
@@ -235,8 +237,6 @@ const PROVINCE_FILL_AUTO: ExpressionSpecification = [
   0,
   PROVINCE_FULL_ZOOM,
   0.18,
-  9,
-  0.07,
 ];
 const PROVINCE_LINE_AUTO: ExpressionSpecification = [
   "interpolate",
@@ -246,8 +246,30 @@ const PROVINCE_LINE_AUTO: ExpressionSpecification = [
   0,
   PROVINCE_FULL_ZOOM,
   0.45,
-  9,
-  0.25,
+];
+// Chinese provinces: fade in like the rest, then hand over to city fills so
+// the visited-area highlight actually switches level instead of stacking.
+const CN_PROVINCE_FILL_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  PROVINCE_ZOOM,
+  0,
+  PROVINCE_FULL_ZOOM,
+  0.18,
+  CITY_FULL_ZOOM,
+  0,
+];
+const CN_PROVINCE_LINE_AUTO: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  PROVINCE_ZOOM,
+  0,
+  PROVINCE_FULL_ZOOM,
+  0.45,
+  CITY_FULL_ZOOM,
+  0,
 ];
 const CITY_FILL_AUTO: ExpressionSpecification = [
   "interpolate",
@@ -257,7 +279,7 @@ const CITY_FILL_AUTO: ExpressionSpecification = [
   0,
   CITY_FULL_ZOOM,
   0.22,
-  13,
+  12,
   0.14,
 ];
 const CITY_LINE_AUTO: ExpressionSpecification = [
@@ -268,7 +290,7 @@ const CITY_LINE_AUTO: ExpressionSpecification = [
   0,
   CITY_FULL_ZOOM,
   0.5,
-  13,
+  12,
   0.3,
 ];
 
@@ -307,6 +329,16 @@ function applyVisitedScale(map: MLMap, scale: VisitedScale) {
     "visited-province-line",
     "line-opacity",
     province ? (scale === "province" ? 0.5 : PROVINCE_LINE_AUTO) : 0,
+  );
+  set(
+    "visited-province-cn-fill",
+    "fill-opacity",
+    province ? (scale === "province" ? 0.2 : CN_PROVINCE_FILL_AUTO) : 0,
+  );
+  set(
+    "visited-province-cn-line",
+    "line-opacity",
+    province ? (scale === "province" ? 0.5 : CN_PROVINCE_LINE_AUTO) : 0,
   );
   set(
     "visited-city-fill",
@@ -612,6 +644,17 @@ export default function MapPage() {
   const cityIndex = useMemo(
     () => (citiesGeo ? indexRegions(citiesGeo) : null),
     [citiesGeo],
+  );
+  // Chinese provinces are drawn separately from the rest so the automatic
+  // hand-over can fade them out where city boundaries take over, while other
+  // countries keep their province highlight at every zoom.
+  const visitedProvincesCn = useMemo(
+    () => visitedProvinces.filter((feature) => feature.properties.a3 === "CHN"),
+    [visitedProvinces],
+  );
+  const visitedProvincesOther = useMemo(
+    () => visitedProvinces.filter((feature) => feature.properties.a3 !== "CHN"),
+    [visitedProvinces],
   );
   const visitedCities = useMemo(() => {
     if (!cityIndex) return [];
@@ -1081,7 +1124,11 @@ export default function MapPage() {
       };
       const visitedProvinceData = {
         type: "FeatureCollection" as const,
-        features: showVisited ? visitedProvinces : [],
+        features: showVisited ? visitedProvincesOther : [],
+      };
+      const visitedProvinceCnData = {
+        type: "FeatureCollection" as const,
+        features: showVisited ? visitedProvincesCn : [],
       };
       const visitedCityData = {
         type: "FeatureCollection" as const,
@@ -1101,6 +1148,10 @@ export default function MapPage() {
         map.addSource("visited-provinces", {
           type: "geojson",
           data: visitedProvinceData,
+        });
+        map.addSource("visited-provinces-cn", {
+          type: "geojson",
+          data: visitedProvinceCnData,
         });
         map.addSource("visited-cities", {
           type: "geojson",
@@ -1143,6 +1194,25 @@ export default function MapPage() {
             "line-color": colors.visited,
             "line-width": 0.7,
             "line-opacity": PROVINCE_LINE_AUTO,
+          },
+        });
+        map.addLayer({
+          id: "visited-province-cn-fill",
+          type: "fill",
+          source: "visited-provinces-cn",
+          paint: {
+            "fill-color": colors.visited,
+            "fill-opacity": CN_PROVINCE_FILL_AUTO,
+          },
+        });
+        map.addLayer({
+          id: "visited-province-cn-line",
+          type: "line",
+          source: "visited-provinces-cn",
+          paint: {
+            "line-color": colors.visited,
+            "line-width": 0.7,
+            "line-opacity": CN_PROVINCE_LINE_AUTO,
           },
         });
         map.addLayer({
@@ -1559,6 +1629,7 @@ export default function MapPage() {
       } else {
         (map.getSource("visited-countries") as GeoJSONSource).setData(visitedCountryData);
         (map.getSource("visited-provinces") as GeoJSONSource).setData(visitedProvinceData);
+        (map.getSource("visited-provinces-cn") as GeoJSONSource).setData(visitedProvinceCnData);
         (map.getSource("visited-cities") as GeoJSONSource).setData(visitedCityData);
         (map.getSource("flights") as GeoJSONSource).setData(flightData);
         (map.getSource("ground") as GeoJSONSource).setData(groundData);
@@ -1625,7 +1696,7 @@ export default function MapPage() {
     return () => {
       map.off("style.load", draw);
     };
-  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvinces, visitedCities]);
+  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvincesOther, visitedProvincesCn, visitedCities]);
 
   const selectedRoute = routes.find((route) => route.id === selectedRouteId);
   const selectedHotel = hotels.find((hotel) => hotel.id === selectedHotelId);
