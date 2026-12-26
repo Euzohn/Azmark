@@ -23,7 +23,7 @@ export default function NewHotelPage() {
     mutationFn: ({ data, force }: { data: HotelInput; force: boolean }) =>
       api.createHotel(data, force),
     onSuccess: () => {
-      for (const key of ["hotels", "trips", "trip", "dashboard"]) {
+      for (const key of ["hotels", "trips", "trip", "dashboard", "map-routes"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       router.push("/hotels");

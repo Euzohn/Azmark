@@ -75,7 +75,7 @@ function PlaceDetail() {
       setEditing(false);
       notifySaved();
       await Promise.all(
-        ["places", "place", "trips", "trip", "dashboard"].map((key) =>
+        ["places", "place", "trips", "trip", "dashboard", "map-routes"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -86,7 +86,7 @@ function PlaceDetail() {
     mutationFn: () => api.deletePlace(id),
     onSuccess: async () => {
       await Promise.all(
-        ["places", "place", "trips", "trip", "dashboard"].map((key) =>
+        ["places", "place", "trips", "trip", "dashboard", "map-routes"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -116,7 +116,7 @@ function PlaceDetail() {
       setVisitStart("");
       setVisitEnd("");
       await Promise.all(
-        ["trip", "trips", "dashboard", "activities"].map((key) =>
+        ["trip", "trips", "dashboard", "activities", "map-routes"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );

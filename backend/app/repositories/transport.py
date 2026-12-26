@@ -106,6 +106,7 @@ class TransportRepository:
         *,
         user_id: uuid.UUID,
         limit: int | None = None,
+        trip_id: uuid.UUID | None = None,
     ) -> list[TransportRecord]:
         """Return all records for a user ordered by departure time desc.
 
@@ -123,6 +124,8 @@ class TransportRepository:
             )
             .limit(limit)
         )
+        if trip_id is not None:
+            stmt = stmt.where(TransportRecord.trip_id == trip_id)
         return list(self.db.scalars(stmt))
 
     def search(

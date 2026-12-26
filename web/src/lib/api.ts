@@ -644,7 +644,7 @@ export const api = {
       year ? `/statistics/wrapped?year=${encodeURIComponent(String(year))}` : "/statistics/wrapped",
     ),
   getTimeline: () => request<TimelineRecord[]>("/timeline"),
-  getMapRoutes: () => request<MapRoutesRead>("/map/routes"),
+  getMapRoutes: (tripId?: string) => request<MapRoutesRead>(tripId ? `/map/routes?trip_id=${encodeURIComponent(tripId)}` : "/map/routes"),
 
   listAttachments: (resourceType: string, resourceId: string) =>
     request<AttachmentList>(

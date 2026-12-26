@@ -41,7 +41,7 @@ function NewActivityContent() {
   const create = useMutation({
     mutationFn: (data: ActivityInput) => api.createActivity(data),
     onSuccess: (activity) => {
-      for (const key of ["activities", "trips", "trip", "dashboard"]) {
+      for (const key of ["activities", "trips", "trip", "dashboard", "map-routes"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       // Follow the trip the user actually picked in the form, not the query

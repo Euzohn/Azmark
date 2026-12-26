@@ -944,8 +944,8 @@ class DashboardService:
     def timeline(self, *, user_id: uuid.UUID) -> list[TransportRecord]:
         return self.records.list_all(user_id=user_id)
 
-    def routes(self, *, user_id: uuid.UUID) -> MapRoutesRead:
-        all_records = self.records.list_all(user_id=user_id)
+    def routes(self, *, user_id: uuid.UUID, trip_id: uuid.UUID | None = None) -> MapRoutesRead:
+        all_records = self.records.list_all(user_id=user_id, trip_id=trip_id)
         items: list[MapRoute] = []
         for record in all_records:
             if record.type == "flight":
@@ -1001,20 +1001,19 @@ class DashboardService:
                     Hotel.lat.isnot(None),
                     Hotel.lon.isnot(None),
                 )
+                .where(Hotel.trip_id == trip_id if trip_id is not None else True)
                 .order_by(Hotel.check_in)
             )
         ]
         place_years: dict[uuid.UUID, set[int]] = {}
-        visit_rows = self.db.execute(
-            select(
-                Activity.place_id,
-                Activity.start_at,
-                Activity.timezone,
-                Trip.start_date,
-            )
+        visits = (
+            select(Activity.place_id, Activity.start_at, Activity.timezone, Trip.start_date)
             .outerjoin(Trip, Trip.id == Activity.trip_id)
             .where(Activity.user_id == user_id, Activity.place_id.isnot(None))
         )
+        if trip_id is not None:
+            visits = visits.where(Activity.trip_id == trip_id)
+        visit_rows = self.db.execute(visits)
         for place_id, start_at, timezone, trip_start in visit_rows:
             if place_id is None:
                 continue
@@ -1045,6 +1044,15 @@ class DashboardService:
                     Place.lat.isnot(None),
                     Place.lon.isnot(None),
                 )
+                .where(
+                    Place.id.in_(
+                        select(Activity.place_id).where(
+                            Activity.user_id == user_id, Activity.trip_id == trip_id
+                        )
+                    )
+                    if trip_id is not None
+                    else True
+                )
                 .order_by(Place.name)
             )
         ]
@@ -1064,6 +1072,7 @@ class DashboardService:
                     Photo.latitude.isnot(None),
                     Photo.longitude.isnot(None),
                 )
+                .where(Photo.trip_id == trip_id if trip_id is not None else True)
                 .order_by(
                     Photo.captured_at.desc().nulls_last(),
                     Photo.created_at.desc(),

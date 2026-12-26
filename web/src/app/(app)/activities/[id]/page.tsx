@@ -67,7 +67,7 @@ function ActivityDetail() {
       setEditing(false);
       notifySaved();
       await Promise.all(
-        ["activities", "activity", "trips", "trip", "dashboard"].map((key) =>
+        ["activities", "activity", "trips", "trip", "dashboard", "map-routes"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -78,7 +78,7 @@ function ActivityDetail() {
     mutationFn: () => api.deleteActivity(id),
     onSuccess: async () => {
       await Promise.all(
-        ["activities", "activity", "trips", "trip", "dashboard"].map((key) =>
+        ["activities", "activity", "trips", "trip", "dashboard", "map-routes"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );

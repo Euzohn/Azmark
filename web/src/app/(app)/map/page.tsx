@@ -525,7 +525,7 @@ export default function MapPage() {
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["map-routes"],
-    queryFn: api.getMapRoutes,
+    queryFn: () => api.getMapRoutes(),
   });
 
   // Years actually present in the data drive the filter options (spec #27).

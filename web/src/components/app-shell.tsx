@@ -27,6 +27,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { GlobalSearch } from "@/components/global-search";
 import { AzmarkLoader } from "@/components/azmark-loader";
 import { AzmarkMark } from "@/components/azmark-mark";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -276,6 +277,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
+        <div className={cn("shrink-0 pb-3", collapsed ? "px-0" : "px-2")}>
+          <GlobalSearch compact={collapsed} />
+        </div>
+
         {/* Navigation — the only scrolling zone, with a palette-tinted scrollbar */}
         <nav className="nav-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3">
           {navGroups.map((group, index) => (
@@ -402,6 +407,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="font-display text-lg font-semibold tracking-tight">{t("app.name")}</span>
         </div>
         <div className="flex items-center gap-1">
+          <GlobalSearch compact />
           <ThemeToggle className="h-11 w-11" />
           <LanguageToggle compact className="h-11 w-11" />
           <Button

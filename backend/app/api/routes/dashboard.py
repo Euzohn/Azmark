@@ -1,5 +1,7 @@
 """Dashboard, statistics, timeline and map endpoints (spec #10, #28, #26, #27)."""
 
+import uuid
+
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import get_current_user, get_dashboard_service
@@ -48,7 +50,8 @@ def timeline(
 
 @router.get("/map/routes", response_model=MapRoutesRead)
 def map_routes(
+    trip_id: uuid.UUID | None = None,
     current_user: User = Depends(get_current_user),
     service: DashboardService = Depends(get_dashboard_service),
 ) -> MapRoutesRead:
-    return service.routes(user_id=current_user.id)
+    return service.routes(user_id=current_user.id, trip_id=trip_id)

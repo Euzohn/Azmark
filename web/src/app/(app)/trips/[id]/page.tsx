@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -28,14 +28,16 @@ import { AirlineName } from "@/components/airline-name";
 import { PhotoImage } from "@/components/photo-image";
 import { AirportName } from "@/components/airport-name";
 import { FlightStatusBadge, TripStatusBadge } from "@/components/status-badge";
+import { TripDayMap } from "@/components/trip-day-map";
+import { Dialog } from "@/components/ui/dialog";
 import { TripExtras } from "@/components/trip-extras";
 import { TripForm } from "@/components/trip-form";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-store";
 import { formatZonedDateTime } from "@/lib/datetime";
 import { useI18n } from "@/lib/i18n";
 import { notifySaved } from "@/lib/status-toast";
@@ -74,6 +76,20 @@ function tripDateParts(value: string | null, locale: string) {
   };
 }
 
+function itemDay(item: TripItem, fallbackTimezone: string): string | null {
+  if (item.start_date) return item.start_date.slice(0, 10);
+  if (!item.start_at) return null;
+  const date = new Date(item.start_at);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: item.timezone || fallbackTimezone, year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
 function isTrainRecord(record: TimelineRecord): record is Train {
   return record.type === "train";
 }
@@ -89,6 +105,11 @@ export default function TripDetailPage() {
   const queryClient = useQueryClient();
   const { t, locale } = useI18n();
   const confirm = useConfirm();
+  // The API groups days by the item timezone, falling back to the profile
+  // timezone (backend `_local_date`); mirror that so daily view matches.
+  const fallbackTimezone = useAuth((state) => state.user?.timezone) ?? "UTC";
+  const [dailyView, setDailyView] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [direction, setDirection] = useTimelineDirection();
 
   const { data, isLoading } = useQuery({
@@ -101,6 +122,7 @@ export default function TripDetailPage() {
   const update = useMutation({
     mutationFn: (input: TripInput) => api.updateTrip(id, input, direction),
     onSuccess: (updated) => {
+      setEditOpen(false);
       // Write the server's answer straight into the cache so the header and the
       // edit-diff markers settle immediately instead of waiting on a refetch.
       queryClient.setQueryData<TripDetail>(["trip", id, direction], (prev) =>
@@ -130,25 +152,13 @@ export default function TripDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["trip", id] }),
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-8 w-2/5" />
-        <Skeleton className="h-4 w-1/3" />
-      </div>
-    );
-  }
-  if (!data) {
-    return <p className="text-sm text-muted-foreground">{t("common.empty")}</p>;
-  }
-
-  const start = formatDate(data.start_date, locale);
-  const end = formatDate(data.end_date, locale);
-  const dates = start && end ? t("trips.dates", { start, end }) : null;
-
-  // Older API responses may not include items yet; fall back to records.
-  const items: TripItem[] =
-    data.items && data.items.length > 0
+  // Derive the timeline once per response. Daily view and its map rebuild their
+  // arrays from these, so unrelated re-renders (edit dialog, mutations) do not
+  // hand the map new object identities and force it to reload.
+  const items = useMemo<TripItem[]>(() => {
+    if (!data) return [];
+    // Older API responses may not include items yet; fall back to records.
+    return data.items && data.items.length > 0
       ? data.items
       : data.records.map((record) => ({
           id: record.id,
@@ -166,13 +176,55 @@ export default function TripDetailPage() {
           hotel: null,
           activity: null,
         }));
-  const displayItems = items.filter(
-    (item) => item.record !== null || item.hotel !== null || item.activity !== null,
+  }, [data]);
+  const visibleItems = useMemo(
+    () =>
+      items.filter(
+        (item) => item.record !== null || item.hotel !== null || item.activity !== null,
+      ),
+    [items],
   );
+  const displayItems = useMemo(() => {
+    if (!dailyView) return visibleItems;
+    return visibleItems
+      .map((item) => ({ item, day: itemDay(item, fallbackTimezone) ?? "9999" }))
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .map(({ item }) => item);
+  }, [dailyView, fallbackTimezone, visibleItems]);
+  const dailyDays = useMemo(() => {
+    const byDay = new Map<string, TripItem[]>();
+    for (const item of visibleItems) {
+      const day = itemDay(item, fallbackTimezone);
+      if (!day) continue;
+      const bucket = byDay.get(day);
+      if (bucket) bucket.push(item);
+      else byDay.set(day, [item]);
+    }
+    return [...byDay.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([date, dayItems]) => ({ date, items: dayItems }));
+  }, [fallbackTimezone, visibleItems]);
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-8 w-2/5" />
+        <Skeleton className="h-4 w-1/3" />
+      </div>
+    );
+  }
+  if (!data) {
+    return <p className="text-sm text-muted-foreground">{t("common.empty")}</p>;
+  }
+
+  const start = formatDate(data.start_date, locale);
+  const end = formatDate(data.end_date, locale);
+  const dates = start && end ? t("trips.dates", { start, end }) : null;
+
   // Chronological timelines derive their order from event times; only manual
   // trips expose move controls. A missing projection must be repaired first.
   const canReorder =
-    data.timeline_order_mode === "manual" &&
+    !dailyView && data.timeline_order_mode === "manual" &&
     Boolean(data.items && data.items.length > 1) &&
     items.every((item) => item.id !== null);
   const needsRepair = data.items?.some((item) => item.id === null) ?? false;
@@ -241,6 +293,9 @@ export default function TripDetailPage() {
 
             <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-hero-border pt-7">
               <div className="flex flex-wrap items-center gap-2">
+                <Button variant="ghost" className="text-hero-foreground hover:bg-white/10" onClick={() => setEditOpen(true)}>
+                  {t("trips.edit")}
+                </Button>
                 <Link
                   href={`/ai?q=${encodeURIComponent(
                     t("trips.aiJournalPrompt", { name: data.name }),
@@ -304,14 +359,20 @@ export default function TripDetailPage() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {dailyView && <TripDayMap tripId={id} days={dailyDays} />}
+      <div>
         <div className="relative flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {t("trips.records")} · {displayItems.length}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">
+              <Button type="button" variant={dailyView ? "outline" : "ghost"} size="sm"
+                onClick={() => setDailyView(v => !v)} aria-pressed={dailyView}>
+                <CalendarDays className="h-4 w-4" />
+                {dailyView ? t("trips.timelineView") : t("trips.dailyView")}
+              </Button>
+              {!dailyView && <><span className="text-xs text-muted-foreground">
                 {data.timeline_order_mode === "manual"
                   ? t("trips.orderMode.manual")
                   : t("trips.orderMode.chronological")}
@@ -362,7 +423,7 @@ export default function TripDetailPage() {
                   <RefreshCw className="h-4 w-4" />
                   <span className="hidden sm:inline">{t("trips.repairTimeline")}</span>
                 </Button>
-              ) : null}
+              ) : null}</>}
             </div>
           </div>
           {reorder.isError ? (
@@ -390,7 +451,17 @@ export default function TripDetailPage() {
             />
           ) : (
             displayItems.map((item, index) => {
-              const sectionHeading = item.is_unscheduled &&
+              const day = itemDay(item, fallbackTimezone);
+              const dayNumber = day && data.start_date
+                ? Math.round((Date.parse(day) - Date.parse(data.start_date.slice(0, 10))) / 86400000) + 1
+                : null;
+              const sectionHeading = dailyView ? (
+                (index === 0 || itemDay(displayItems[index - 1], fallbackTimezone) !== day) && (
+                  <h3 className="relative z-10 my-3 rounded-lg bg-muted px-3 py-2 text-sm font-semibold">
+                    {day ? <>{dayNumber && dayNumber > 0 ? t("trips.dayLabel", { day: dayNumber }) + " · " : ""}{formatDate(day, locale)}</> : t("trips.undated")}
+                  </h3>
+                )
+              ) : item.is_unscheduled &&
                 (index === 0 || !displayItems[index - 1].is_unscheduled) ? (
                   <h3 className="relative z-10 my-3 bg-background pl-10 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:pl-12">
                     {t("trips.unscheduled")}
@@ -582,20 +653,12 @@ export default function TripDetailPage() {
           )}
         </div>
 
-        <Card className="min-w-0 self-start lg:sticky lg:top-6">
-          <CardContent className="p-5 md:p-6">
-            <h2 className="eyebrow mb-5 text-muted-foreground">
-              {t("trips.edit")}
-            </h2>
-            <TripForm
-              initial={data}
-              submitting={update.isPending}
-              onSubmit={(input) => update.mutate(input)}
-            />
-          </CardContent>
-        </Card>
+
       </div>
 
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} title={t("trips.edit")} variant="responsive" className="md:max-w-2xl">
+        <TripForm initial={data} submitting={update.isPending} onSubmit={input => update.mutate(input)} />
+      </Dialog>
       <TripExtras trip={data} />
     </div>
   );
