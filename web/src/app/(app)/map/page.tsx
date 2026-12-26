@@ -184,6 +184,7 @@ function applyMapColors(map: MLMap, colors: MapColors) {
     if (map.getLayer(layer)) map.setPaintProperty(layer, property, value);
   };
 
+  paint("flights-halo", "line-color", colors.stroke);
   paint("flights-line", "line-color", colors.flight);
   paint("ground-line", "line-color", colors.ground);
   paint("visited-country-fill", "fill-color", colors.visited);
@@ -418,20 +419,42 @@ function LongestRoutesPanel({
   );
 }
 
-// Zoom interpolation must stay the TOP-LEVEL expression: the style spec
-// forbids nesting ["zoom"] inside "case", and an invalid paint expression
-// makes addLayer throw — which would abort the whole draw. So the hover
-// branch lives inside each interpolate stop's output instead.
-function hoverZoom(hoverValue: number, stops: [number, number][]): ExpressionSpecification {
+// Keep zoom interpolation at the top level, as required by MapLibre.
+function focusWidth(id: string | null, normal: [number, number][], active: number): ExpressionSpecification {
   return [
-    "interpolate",
-    ["linear"],
-    ["zoom"],
-    ...stops.flatMap(([zoom, value]): [number, ExpressionSpecification] => [
-      zoom,
-      ["case", ["boolean", ["feature-state", "hover"], false], hoverValue, value],
+    "interpolate", ["linear"], ["zoom"],
+    ...normal.flatMap(([zoom, width]): [number, ExpressionSpecification] => [
+      zoom, id ? ["case", ["==", ["get", "id"], id], active, width] : ["literal", width],
     ]),
   ];
+}
+
+function focusOpacity(id: string | null, normal: [number, number][]): ExpressionSpecification {
+  return [
+    "interpolate", ["linear"], ["zoom"],
+    ...normal.flatMap(([zoom, opacity]): [number, ExpressionSpecification] => [
+      zoom, id ? ["case", ["==", ["get", "id"], id], 1, opacity * 0.24] : ["literal", opacity],
+    ]),
+  ];
+}
+
+function applyRouteFocus(map: MLMap, id: string | null) {
+  const widths: [number, number][] = [[2, 1.25], [6, 1.9], [10, 2.7]];
+  const opacity: [number, number][] = [[2, 0.55], [7, 0.9]];
+  const colors = readMapColors(document.documentElement.classList.contains("dark"));
+  for (const layer of ["flights-line", "ground-line"]) {
+    if (!map.getLayer(layer)) continue;
+    const base = layer === "flights-line" ? colors.flight : colors.ground;
+    map.setPaintProperty(layer, "line-color", id
+      ? ["case", ["==", ["get", "id"], id], "#d9a33d", base]
+      : base);
+    map.setPaintProperty(layer, "line-width", focusWidth(id, widths, 4.5));
+    map.setPaintProperty(layer, "line-opacity", focusOpacity(id, opacity));
+  }
+  if (map.getLayer("flights-halo")) {
+    map.setPaintProperty("flights-halo", "line-width", focusWidth(id, [[2, 3], [6, 4.5], [10, 6]], 8));
+    map.setPaintProperty("flights-halo", "line-opacity", focusOpacity(id, [[2, 0.3], [7, 0.65]]));
+  }
 }
 
 function lineFeature(
@@ -496,7 +519,10 @@ export default function MapPage() {
   const mapRef = useRef<MLMap | null>(null);
   const libRef = useRef<typeof import("maplibre-gl") | null>(null);
   const popupRef = useRef<Popup | null>(null);
+  // The route popup is the only popup whose close should clear the highlight.
+  const routePopupRef = useRef<Popup | null>(null);
   // Feature-state highlight for the line under the cursor (desktop only).
+  const focusedRouteRef = useRef<string | null>(null);
   const hoverRef = useRef<{ source: "flights" | "ground"; id: string } | null>(null);
   const interactionsBoundRef = useRef(false);
   const themeRef = useRef(theme);
@@ -902,6 +928,7 @@ export default function MapPage() {
     const map = mapRef.current;
     if (!map || !ready) return;
     applyMapColors(map, readMapColors(isDarkTheme(themeRef.current)));
+    applyRouteFocus(map, focusedRouteRef.current ?? hoverRef.current?.id ?? null);
   }, [palette, ready]);
 
   // Draw routes whenever the data changes or a (new) style finishes loading.
@@ -1254,24 +1281,25 @@ export default function MapPage() {
         map.addSource("places", { type: "geojson", data: placeData });
         map.addSource("photos", { type: "geojson", data: photoData });
         map.addLayer({
+          id: "flights-halo",
+          type: "line",
+          source: "flights",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": colors.stroke,
+            "line-width": focusWidth(null, [[2, 3], [6, 4.5], [10, 6]], 8),
+            "line-opacity": focusOpacity(null, [[2, 0.3], [7, 0.65]]),
+          },
+        });
+        map.addLayer({
           id: "flights-line",
           type: "line",
           source: "flights",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": colors.flight,
-            // Thin and faint at world zoom, heavier once you are close enough
-            // to read individual routes — keeps dense bundles from turning
-            // into a solid mass. Hovered routes thicken to a constant width.
-            "line-width": hoverZoom(4, [
-              [2, 1],
-              [6, 1.6],
-              [10, 2.4],
-            ]),
-            "line-opacity": hoverZoom(1, [
-              [2, 0.45],
-              [7, 0.85],
-            ]),
+            "line-width": focusWidth(null, [[2, 1.25], [6, 1.9], [10, 2.7]], 4.5),
+            "line-opacity": focusOpacity(null, [[2, 0.55], [7, 0.9]]),
           },
         });
         map.addLayer({
@@ -1281,15 +1309,8 @@ export default function MapPage() {
           layout: { "line-cap": "butt", "line-join": "round" },
           paint: {
             "line-color": colors.ground,
-            "line-width": hoverZoom(4, [
-              [2, 1],
-              [6, 1.5],
-              [10, 2.2],
-            ]),
-            "line-opacity": hoverZoom(1, [
-              [2, 0.5],
-              [7, 0.9],
-            ]),
+            "line-width": focusWidth(null, [[2, 1.25], [6, 1.9], [10, 2.7]], 4.5),
+            "line-opacity": focusOpacity(null, [[2, 0.55], [7, 0.9]]),
             "line-dasharray": [2, 2],
           },
         });
@@ -1429,6 +1450,8 @@ export default function MapPage() {
             const feature = event.features?.[0];
             if (!feature) return;
             const props = feature.properties as Record<string, string>;
+            focusedRouteRef.current = props.id;
+            applyRouteFocus(map, props.id);
             if (window.matchMedia("(max-width: 767px)").matches) {
               setSelectedRouteId(props.id);
               return;
@@ -1446,10 +1469,21 @@ export default function MapPage() {
               node.appendChild(subNode);
             }
             popupRef.current?.remove();
-            popupRef.current = new maplibregl.Popup({ closeButton: false, offset: 8, className: "azmap-popup" })
+            focusedRouteRef.current = props.id;
+            applyRouteFocus(map, props.id);
+            const popup = new maplibregl.Popup({ closeButton: true, offset: 8, className: "azmap-popup" })
               .setLngLat(event.lngLat)
               .setDOMContent(node)
               .addTo(map);
+            popupRef.current = popup;
+            routePopupRef.current = popup;
+            popup.on("close", () => {
+              if (routePopupRef.current === popup) routePopupRef.current = null;
+              if (focusedRouteRef.current === props.id) {
+                focusedRouteRef.current = null;
+                applyRouteFocus(map, hoverRef.current?.id ?? null);
+              }
+            });
           };
           // Hover highlight: thicken and fully reveal the route under the
           // cursor, so a single line can be picked out of an overlapping bundle.
@@ -1458,6 +1492,7 @@ export default function MapPage() {
             if (!hovered) return;
             map.setFeatureState({ source: hovered.source, id: hovered.id }, { hover: false });
             hoverRef.current = null;
+            applyRouteFocus(map, focusedRouteRef.current);
           };
           const bindHover = (
             lineLayer: "flights-line" | "ground-line",
@@ -1471,6 +1506,7 @@ export default function MapPage() {
               clearHover();
               hoverRef.current = { source, id: next };
               map.setFeatureState({ source, id: next }, { hover: true });
+              applyRouteFocus(map, next);
               map.getCanvas().style.cursor = "pointer";
             });
             map.on("mouseleave", lineLayer, () => {
@@ -1640,7 +1676,26 @@ export default function MapPage() {
         (map.getSource("photos") as GeoJSONSource).setData(photoData);
       }
 
+      // A focused route can disappear when the year filter, layer toggle or
+      // source data changes. Clear it then: leaving it set would paint every
+      // remaining route as the dimmed "inactive" branch.
+      const focusedId = focusedRouteRef.current;
+      if (
+        focusedId &&
+        ![...flightFeatures, ...groundFeatures].some(
+          (feature) => feature.properties.id === focusedId,
+        )
+      ) {
+        focusedRouteRef.current = null;
+        if (routePopupRef.current && routePopupRef.current === popupRef.current) {
+          popupRef.current.remove();
+          popupRef.current = null;
+        }
+        routePopupRef.current = null;
+      }
+
       applyMapColors(map, colors);
+      applyRouteFocus(map, focusedRouteRef.current);
       // Re-apply the pinned detail level: a style swap re-adds the visited
       // layers with the automatic zoom ramps.
       applyVisitedScale(map, visitedScaleRef.current);
@@ -2006,13 +2061,21 @@ export default function MapPage() {
           </div>
           <BottomSheet
             open={selectedRoute !== undefined}
-            onClose={() => setSelectedRouteId(null)}
+            onClose={() => {
+              setSelectedRouteId(null);
+              focusedRouteRef.current = null;
+              if (mapRef.current) applyRouteFocus(mapRef.current, null);
+            }}
             title={t("map.title")}
           >
             {selectedRoute ? (
               <Link
                 href={routeHref(selectedRoute)}
-                onClick={() => setSelectedRouteId(null)}
+                onClick={() => {
+                  setSelectedRouteId(null);
+                  focusedRouteRef.current = null;
+                  if (mapRef.current) applyRouteFocus(mapRef.current, null);
+                }}
                 className="flex min-w-0 items-center justify-between gap-4 rounded-lg border border-border p-4 text-sm font-medium"
               >
                 <span className="min-w-0 truncate">
