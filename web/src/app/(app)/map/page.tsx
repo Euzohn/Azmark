@@ -10,6 +10,9 @@ import {
   ChevronUp,
   Layers,
   MapIcon,
+  Pause,
+  Play,
+  X,
   Route as RouteIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -107,6 +110,11 @@ const CITY_FULL_ZOOM = 7.5;
 // Bump when the committed boundary data changes: the files are served from
 // unversioned URLs, and browsers may hold an old copy until revalidation.
 const GEO_VERSION = "3";
+
+// Year playback: one step per year, with a route fade short enough to finish
+// before the next step even at 4× speed.
+const PLAYBACK_STEP_MS = 1800;
+const PLAYBACK_FADE_MS = 600;
 
 interface StopPoint {
   point: LonLat;
@@ -429,13 +437,28 @@ function focusWidth(id: string | null, normal: [number, number][], active: numbe
   ];
 }
 
-function focusOpacity(id: string | null, normal: [number, number][]): ExpressionSpecification {
+function focusOpacity(
+  id: string | null, normal: [number, number][], fade?: { year: number; progress: number },
+): ExpressionSpecification {
   return [
     "interpolate", ["linear"], ["zoom"],
-    ...normal.flatMap(([zoom, opacity]): [number, ExpressionSpecification] => [
-      zoom, id ? ["case", ["==", ["get", "id"], id], 1, opacity * 0.24] : ["literal", opacity],
-    ]),
+    ...normal.flatMap(([zoom, opacity]): [number, ExpressionSpecification] => {
+      const base: ExpressionSpecification = id
+        ? ["case", ["==", ["get", "id"], id], 1, opacity * 0.24]
+        : ["literal", opacity];
+      return [zoom, fade
+        ? ["case", ["==", ["get", "year"], fade.year], ["*", base, fade.progress], base]
+        : base];
+    }),
   ];
+}
+
+function applyRouteFade(map: MLMap, id: string | null, fade: { year: number; progress: number }) {
+  for (const layer of ["flights-line", "ground-line", "flights-halo"]) {
+    if (!map.getLayer(layer)) continue;
+    const opacity: [number, number][] = layer === "flights-halo" ? [[2, 0.3], [7, 0.65]] : [[2, 0.55], [7, 0.9]];
+    map.setPaintProperty(layer, "line-opacity", focusOpacity(id, opacity, fade));
+  }
 }
 
 function applyRouteFocus(map: MLMap, id: string | null) {
@@ -469,6 +492,7 @@ function lineFeature(
     type: "Feature" as const,
     properties: {
       id: route.id,
+      year: routeYear(route),
       origin: route.origin.code ?? "",
       destination: route.destination.code ?? "",
       service: route.service_number ?? "",
@@ -529,6 +553,7 @@ export default function MapPage() {
   const tRef = useRef(t);
   const layerRef = useRef<LayerFilter>("all");
   const fittedKeyRef = useRef("");
+  const playbackDrawYearRef = useRef<number | null>(null);
   const [ready, setReady] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
@@ -539,6 +564,16 @@ export default function MapPage() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [routesOpen, setRoutesOpen] = useState(false);
   const [year, setYear] = useState<number | "all">("all");
+  const [playback, setPlayback] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playIndex, setPlayIndex] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [cumulative, setCumulative] = useState(true);
+  // Read by the paint effect so changing speed does not rebuild the map.
+  const speedRef = useRef(speed);
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
   // Visited-area boundaries (Natural Earth) load lazily; the toggle controls
   // whether the fills are drawn at all, the scale pins country vs province.
   const [showVisited, setShowVisited] = useState(true);
@@ -558,7 +593,29 @@ export default function MapPage() {
   const years = useMemo(() => mapYears(data), [data]);
   // A refetch may remove the selected year (e.g. its last record was deleted);
   // fall back to "all" during render instead of cascading through an effect.
-  const activeYear = year !== "all" && !years.includes(year) ? "all" : year;
+  const ascendingYears = useMemo(() => [...years].reverse(), [years]);
+  const lastIndex = Math.max(0, ascendingYears.length - 1);
+  const currentIndex = Math.min(playIndex, lastIndex);
+  const playbackYear = ascendingYears[currentIndex];
+  const activeYear = playback && playbackYear !== undefined
+    ? playbackYear : year !== "all" && !years.includes(year) ? "all" : year;
+  // A paused-at-the-end or shrunk dataset must reveal the play icon again
+  // without writing state from an effect.
+  const isPlaying = playing && playback && ascendingYears.length > 1 && currentIndex < lastIndex;
+  const matchesYear = useCallback((value: number | null) =>
+    activeYear === "all" || (value !== null &&
+      (playback && cumulative ? value <= activeYear : value === activeYear)),
+    [activeYear, playback, cumulative],
+  );
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = window.setTimeout(() => {
+      const next = currentIndex + 1;
+      setPlayIndex(next);
+      if (next >= lastIndex) setPlaying(false);
+    }, PLAYBACK_STEP_MS / speed);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, currentIndex, lastIndex, speed]);
 
   // Flight arcs and ground (train / other transport) lines are drawn as
   // separate sources so the map can tell them apart visually (spec #27).
@@ -567,22 +624,22 @@ export default function MapPage() {
       (data?.items ?? []).filter(
         (route) =>
           route.type === "flight" &&
-          (activeYear === "all" || routeYear(route) === activeYear) &&
+          matchesYear(routeYear(route)) &&
           pointOf(route.origin.code, route.origin.lat, route.origin.lon) &&
           pointOf(route.destination.code, route.destination.lat, route.destination.lon),
       ),
-    [data, activeYear],
+    [data, matchesYear],
   );
   const groundRoutes = useMemo(
     () =>
       (data?.items ?? []).filter(
         (route) =>
           route.type !== "flight" &&
-          (activeYear === "all" || routeYear(route) === activeYear) &&
+          matchesYear(routeYear(route)) &&
           pointOf(route.origin.code, route.origin.lat, route.origin.lon) &&
           pointOf(route.destination.code, route.destination.lat, route.destination.lon),
       ),
-    [data, activeYear],
+    [data, matchesYear],
   );
   const routes = useMemo(() => [...flightRoutes, ...groundRoutes], [flightRoutes, groundRoutes]);
   const hotels = useMemo(
@@ -591,9 +648,9 @@ export default function MapPage() {
         (hotel) =>
           Number.isFinite(hotel.lat) &&
           Number.isFinite(hotel.lon) &&
-          (activeYear === "all" || hotelYear(hotel) === activeYear),
+          matchesYear(hotelYear(hotel)),
       ),
-    [data, activeYear],
+    [data, matchesYear],
   );
   const places = useMemo(
     () =>
@@ -601,9 +658,9 @@ export default function MapPage() {
         (place) =>
           Number.isFinite(place.lat) &&
           Number.isFinite(place.lon) &&
-          (activeYear === "all" || placeYears(place).includes(activeYear)),
+          (activeYear === "all" || placeYears(place).some(matchesYear)),
       ),
-    [data, activeYear],
+    [data, activeYear, matchesYear],
   );
   const photos = useMemo(
     () =>
@@ -611,9 +668,9 @@ export default function MapPage() {
         (photo) =>
           Number.isFinite(photo.lat) &&
           Number.isFinite(photo.lon) &&
-          (activeYear === "all" || photoYear(photo) === activeYear),
+          matchesYear(photoYear(photo)),
       ),
-    [data, activeYear],
+    [data, matchesYear],
   );
   const showMap =
     !isLoading &&
@@ -937,7 +994,15 @@ export default function MapPage() {
     const maplibregl = libRef.current;
     if (!map || !maplibregl || !ready) return;
 
+    let fadeFrame = 0;
     const draw = () => {
+      window.cancelAnimationFrame(fadeFrame);
+      // Keep the route fade and camera move inside one playback step.
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const playbackTransitionMs = Math.min(
+        PLAYBACK_FADE_MS,
+        (PLAYBACK_STEP_MS / speedRef.current) * 0.75,
+      );
       // Style swaps drop uploaded images; re-add the cached thumbnail icons
       // so the photos-thumb layer has something to draw.
       for (const [id, icon] of thumbCacheRef.current) {
@@ -1696,6 +1761,23 @@ export default function MapPage() {
 
       applyMapColors(map, colors);
       applyRouteFocus(map, focusedRouteRef.current);
+      const nextFadeYear = playback && typeof activeYear === "number" ? activeYear : null;
+      if (nextFadeYear !== null && playbackDrawYearRef.current !== nextFadeYear &&
+          !reduceMotion) {
+        const start = performance.now();
+        // Leave a small gap before the next year step, even at 4× speed.
+        const frame = (now: number) => {
+          const progress = Math.min(1, (now - start) / playbackTransitionMs);
+          if (progress < 1) {
+            applyRouteFade(map, hoverRef.current?.id ?? focusedRouteRef.current, { year: nextFadeYear, progress });
+            fadeFrame = window.requestAnimationFrame(frame);
+          } else {
+            applyRouteFocus(map, hoverRef.current?.id ?? focusedRouteRef.current);
+          }
+        };
+        fadeFrame = window.requestAnimationFrame(frame);
+      }
+      playbackDrawYearRef.current = nextFadeYear;
       // Re-apply the pinned detail level: a style swap re-adds the visited
       // layers with the automatic zoom ramps.
       applyVisitedScale(map, visitedScaleRef.current);
@@ -1717,7 +1799,7 @@ export default function MapPage() {
         ...places.map((place) => [place.lon, place.lat] as LonLat),
         ...photos.map((photo) => [photo.lon, photo.lat] as LonLat),
       ];
-      const fittedKey = `${activeYear}|${routes.length}|${hotels.length}|${places.length}|${photos.length}`;
+      const fittedKey = `${activeYear}|${playback}|${cumulative}|${routes.length}|${hotels.length}|${places.length}|${photos.length}`;
       if (boundsCoords.length > 0 && fittedKey !== fittedKeyRef.current) {
         fittedKeyRef.current = fittedKey;
         let minLon = Infinity;
@@ -1736,9 +1818,9 @@ export default function MapPage() {
             [maxLon, maxLat],
           ],
           {
-            padding: 64,
+            padding: playback ? { top: 70, bottom: 130, left: 48, right: 48 } : 64,
             maxZoom: routes.length > 0 ? 6 : 10,
-            duration: 600,
+            duration: playback ? (reduceMotion ? 0 : playbackTransitionMs) : 600,
           },
         );
       }
@@ -1750,8 +1832,9 @@ export default function MapPage() {
     map.on("style.load", draw);
     return () => {
       map.off("style.load", draw);
+      window.cancelAnimationFrame(fadeFrame);
     };
-  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvincesOther, visitedProvincesCn, visitedCities]);
+  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, playback, cumulative, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvincesOther, visitedProvincesCn, visitedCities]);
 
   const selectedRoute = routes.find((route) => route.id === selectedRouteId);
   const selectedHotel = hotels.find((hotel) => hotel.id === selectedHotelId);
@@ -1900,7 +1983,54 @@ export default function MapPage() {
                 )}
               </div>
 
-              {years.length > 1 ? (
+              {!playback && years.length > 1 && (
+                <button type="button" onClick={() => {
+                  setPlayIndex(0); setPlayback(true); setPlaying(true);
+                }} className="absolute right-3 top-16 z-20 flex items-center gap-2 rounded-full border border-border/80 bg-card/95 px-3.5 py-2.5 text-xs font-medium shadow-lg sm:right-5 sm:top-20"
+                  aria-label={t("map.playback")}>
+                  <Play className="h-4 w-4 text-primary" />{t("map.playback")}
+                </button>
+              )}
+              {playback && playbackYear !== undefined && (
+                <section aria-label={t("map.playback")} className="absolute bottom-16 left-3 right-3 z-20 rounded-2xl border border-border/80 bg-card/95 p-3 shadow-xl backdrop-blur-xl sm:bottom-16 sm:left-5 sm:right-5 md:bottom-5 md:left-1/2 md:right-auto md:w-[min(32rem,60%)] md:-translate-x-1/2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">{t("map.playback")}</span>
+                      <strong className="font-display text-2xl tabular-nums text-primary">{playbackYear}</strong>
+                    </div>
+                    <button type="button" aria-label={t("common.close")} onClick={() => {
+                      setPlaying(false); setPlayback(false);
+                    }} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+                  </div>
+                  <input type="range" min={0} max={ascendingYears.length - 1} step={1} value={currentIndex}
+                    aria-label={t("map.yearFilter")} aria-valuetext={String(playbackYear)}
+                    onChange={e => { setPlaying(false); setPlayIndex(Number(e.target.value)); }}
+                    className="mt-2 w-full accent-primary" />
+                  <div className="mb-2 flex justify-between text-[10px] text-muted-foreground tabular-nums" aria-hidden>
+                    <span>{ascendingYears[0]}</span><span>{ascendingYears[ascendingYears.length - 1]}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button type="button" aria-label={isPlaying ? t("map.pause") : t("map.play")}
+                        onClick={() => {
+                          if (isPlaying) setPlaying(false);
+                          else { if (currentIndex >= lastIndex) setPlayIndex(0); setPlaying(true); }
+                        }} className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                      </button>
+                      <select value={speed} aria-label={t("map.playbackSpeed")} onChange={e => setSpeed(Number(e.target.value))}
+                        className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
+                        {[1, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}
+                      </select>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <input type="checkbox" checked={cumulative} onChange={e => setCumulative(e.target.checked)} className="accent-primary" />
+                      {t("map.cumulative")}
+                    </label>
+                  </div>
+                </section>
+              )}
+              {!playback && years.length > 1 ? (
                 <div className="absolute right-3 top-3 z-20 flex h-10 items-center rounded-full border border-border/80 bg-card/90 pl-3 shadow-[0_18px_40px_-30px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:right-5 sm:top-5">
                   <CalendarRange className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
                   <Select

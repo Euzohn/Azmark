@@ -882,6 +882,11 @@ export const dictionaries = {
     "alliance.oneworld": "寰宇一家",
 
     "map.title": "地图",
+    "map.playback": "年份回放",
+    "map.play": "播放",
+    "map.pause": "暂停",
+    "map.playbackSpeed": "播放速度",
+    "map.cumulative": "累计足迹",
     "map.empty": "还没有可显示的地点",
     "map.emptyHint": "添加带机场坐标的航班、可解析到车站/城市的火车记录，或定位住宿与地点后即可在地图上查看。",
     "map.routes": "{count} 条线路",
@@ -2205,6 +2210,11 @@ export const dictionaries = {
     "alliance.oneworld": "oneworld",
 
     "map.title": "Map",
+    "map.playback": "Year playback",
+    "map.play": "Play",
+    "map.pause": "Pause",
+    "map.playbackSpeed": "Playback speed",
+    "map.cumulative": "Cumulative visits",
     "map.empty": "Nothing to show yet",
     "map.emptyHint": "Add flights with airport coordinates, trains whose stations resolve to a city, or locate stays and places — then they appear here.",
     "map.routes": "{count} routes",
