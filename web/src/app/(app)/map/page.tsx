@@ -973,6 +973,14 @@ export default function MapPage() {
     applyVisitedScale(map, visitedScale);
   }, [visitedScale, ready]);
 
+  // The playback controls occupy space below the map. Resize the canvas
+  // when entering or leaving playback so its viewport follows the container.
+  useEffect(() => {
+    if (!ready) return;
+    const frame = window.requestAnimationFrame(() => mapRef.current?.resize());
+    return () => window.cancelAnimationFrame(frame);
+  }, [playback, ready]);
+
   // Swap the basemap when the colour theme changes.
   useEffect(() => {
     const map = mapRef.current;
@@ -1818,7 +1826,7 @@ export default function MapPage() {
             [maxLon, maxLat],
           ],
           {
-            padding: playback ? { top: 70, bottom: 130, left: 48, right: 48 } : 64,
+            padding: playback ? { top: 70, bottom: 48, left: 48, right: 48 } : 64,
             maxZoom: routes.length > 0 ? 6 : 10,
             duration: playback ? (reduceMotion ? 0 : playbackTransitionMs) : 600,
           },
@@ -1888,7 +1896,12 @@ export default function MapPage() {
       {showMap && !isError ? (
         <>
           <div className="relative">
-            <div className="relative h-[calc(100dvh-9.5rem)] min-h-[28rem] overflow-hidden rounded-[1.75rem] border border-border/80 bg-muted shadow-[0_38px_90px_-64px_color-mix(in_srgb,var(--foreground)_45%,transparent)] md:h-[calc(100dvh-5.5rem)] md:min-h-[34rem] xl:h-[calc(100dvh-5.5rem)]">
+            <div className={cn(
+              "relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-muted shadow-[0_38px_90px_-64px_color-mix(in_srgb,var(--foreground)_45%,transparent)]",
+              playback
+                ? "h-[calc(100dvh-21rem)] min-h-[20rem] md:h-[calc(100dvh-17rem)] md:min-h-[26rem]"
+                : "h-[calc(100dvh-9.5rem)] min-h-[28rem] md:h-[calc(100dvh-5.5rem)] md:min-h-[34rem]",
+            )}>
               <div
                 ref={containerRef}
                 className="h-full w-full"
@@ -1990,45 +2003,6 @@ export default function MapPage() {
                   aria-label={t("map.playback")}>
                   <Play className="h-4 w-4 text-primary" />{t("map.playback")}
                 </button>
-              )}
-              {playback && playbackYear !== undefined && (
-                <section aria-label={t("map.playback")} className="absolute bottom-16 left-3 right-3 z-20 rounded-2xl border border-border/80 bg-card/95 p-3 shadow-xl backdrop-blur-xl sm:bottom-16 sm:left-5 sm:right-5 md:bottom-5 md:left-1/2 md:right-auto md:w-[min(32rem,60%)] md:-translate-x-1/2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">{t("map.playback")}</span>
-                      <strong className="font-display text-2xl tabular-nums text-primary">{playbackYear}</strong>
-                    </div>
-                    <button type="button" aria-label={t("common.close")} onClick={() => {
-                      setPlaying(false); setPlayback(false);
-                    }} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
-                  </div>
-                  <input type="range" min={0} max={ascendingYears.length - 1} step={1} value={currentIndex}
-                    aria-label={t("map.yearFilter")} aria-valuetext={String(playbackYear)}
-                    onChange={e => { setPlaying(false); setPlayIndex(Number(e.target.value)); }}
-                    className="mt-2 w-full accent-primary" />
-                  <div className="mb-2 flex justify-between text-[10px] text-muted-foreground tabular-nums" aria-hidden>
-                    <span>{ascendingYears[0]}</span><span>{ascendingYears[ascendingYears.length - 1]}</span>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <button type="button" aria-label={isPlaying ? t("map.pause") : t("map.play")}
-                        onClick={() => {
-                          if (isPlaying) setPlaying(false);
-                          else { if (currentIndex >= lastIndex) setPlayIndex(0); setPlaying(true); }
-                        }} className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                      </button>
-                      <select value={speed} aria-label={t("map.playbackSpeed")} onChange={e => setSpeed(Number(e.target.value))}
-                        className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
-                        {[1, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}
-                      </select>
-                    </div>
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <input type="checkbox" checked={cumulative} onChange={e => setCumulative(e.target.checked)} className="accent-primary" />
-                      {t("map.cumulative")}
-                    </label>
-                  </div>
-                </section>
               )}
               {!playback && years.length > 1 ? (
                 <div className="absolute right-3 top-3 z-20 flex h-10 items-center rounded-full border border-border/80 bg-card/90 pl-3 shadow-[0_18px_40px_-30px_color-mix(in_srgb,var(--foreground)_50%,transparent)] backdrop-blur-xl sm:right-5 sm:top-5">
@@ -2185,6 +2159,45 @@ export default function MapPage() {
               ) : null}
             </div>
 
+            {playback && playbackYear !== undefined && (
+                <section aria-label={t("map.playback")} className="mt-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">{t("map.playback")}</span>
+                      <strong className="font-display text-2xl tabular-nums text-primary">{playbackYear}</strong>
+                    </div>
+                    <button type="button" aria-label={t("common.close")} onClick={() => {
+                      setPlaying(false); setPlayback(false);
+                    }} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+                  </div>
+                  <input type="range" min={0} max={ascendingYears.length - 1} step={1} value={currentIndex}
+                    aria-label={t("map.yearFilter")} aria-valuetext={String(playbackYear)}
+                    onChange={e => { setPlaying(false); setPlayIndex(Number(e.target.value)); }}
+                    className="mt-2 w-full accent-primary" />
+                  <div className="mb-2 flex justify-between text-[10px] text-muted-foreground tabular-nums" aria-hidden>
+                    <span>{ascendingYears[0]}</span><span>{ascendingYears[ascendingYears.length - 1]}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button type="button" aria-label={isPlaying ? t("map.pause") : t("map.play")}
+                        onClick={() => {
+                          if (isPlaying) setPlaying(false);
+                          else { if (currentIndex >= lastIndex) setPlayIndex(0); setPlaying(true); }
+                        }} className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                      </button>
+                      <select value={speed} aria-label={t("map.playbackSpeed")} onChange={e => setSpeed(Number(e.target.value))}
+                        className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs">
+                        {[1, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}
+                      </select>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <input type="checkbox" checked={cumulative} onChange={e => setCumulative(e.target.checked)} className="accent-primary" />
+                      {t("map.cumulative")}
+                    </label>
+                  </div>
+                </section>
+              )}
             {longestRoutes.length > 0 ? (
               <LongestRoutesPanel routes={longestRoutes} className="mt-4 xl:hidden" />
             ) : null}
