@@ -111,10 +111,13 @@ const CITY_FULL_ZOOM = 7.5;
 // unversioned URLs, and browsers may hold an old copy until revalidation.
 const GEO_VERSION = "3";
 
-// Year playback: one step per year, with a route fade short enough to finish
-// before the next step even at 4× speed.
-const PLAYBACK_STEP_MS = 1800;
-const PLAYBACK_FADE_MS = 600;
+// Year playback: a year's routes draw in departure order. Starts overlap so a
+// busy year still finishes in a few seconds, then the finished frame is held
+// long enough to read before the next year begins.
+const ROUTE_DRAW_MS = 900;
+const ROUTE_STAGGER_MS = 140;
+const YEAR_DRAW_MAX_MS = 3600;
+const YEAR_HOLD_MS = 700;
 
 interface StopPoint {
   point: LonLat;
@@ -437,28 +440,13 @@ function focusWidth(id: string | null, normal: [number, number][], active: numbe
   ];
 }
 
-function focusOpacity(
-  id: string | null, normal: [number, number][], fade?: { year: number; progress: number },
-): ExpressionSpecification {
+function focusOpacity(id: string | null, normal: [number, number][]): ExpressionSpecification {
   return [
     "interpolate", ["linear"], ["zoom"],
-    ...normal.flatMap(([zoom, opacity]): [number, ExpressionSpecification] => {
-      const base: ExpressionSpecification = id
-        ? ["case", ["==", ["get", "id"], id], 1, opacity * 0.24]
-        : ["literal", opacity];
-      return [zoom, fade
-        ? ["case", ["==", ["get", "year"], fade.year], ["*", base, fade.progress], base]
-        : base];
-    }),
+    ...normal.flatMap(([zoom, opacity]): [number, ExpressionSpecification] => [
+      zoom, id ? ["case", ["==", ["get", "id"], id], 1, opacity * 0.24] : ["literal", opacity],
+    ]),
   ];
-}
-
-function applyRouteFade(map: MLMap, id: string | null, fade: { year: number; progress: number }) {
-  for (const layer of ["flights-line", "ground-line", "flights-halo"]) {
-    if (!map.getLayer(layer)) continue;
-    const opacity: [number, number][] = layer === "flights-halo" ? [[2, 0.3], [7, 0.65]] : [[2, 0.55], [7, 0.9]];
-    map.setPaintProperty(layer, "line-opacity", focusOpacity(id, opacity, fade));
-  }
 }
 
 function applyRouteFocus(map: MLMap, id: string | null) {
@@ -493,6 +481,9 @@ function lineFeature(
     properties: {
       id: route.id,
       year: routeYear(route),
+      time: route.departure_time && Number.isFinite(Date.parse(route.departure_time))
+        ? Date.parse(route.departure_time)
+        : 0,
       origin: route.origin.code ?? "",
       destination: route.destination.code ?? "",
       service: route.service_number ?? "",
@@ -553,7 +544,7 @@ export default function MapPage() {
   const tRef = useRef(t);
   const layerRef = useRef<LayerFilter>("all");
   const fittedKeyRef = useRef("");
-  const playbackDrawYearRef = useRef<number | null>(null);
+  const playbackProgressRef = useRef({ year: null as number | null, elapsed: 0, duration: 0 });
   const [ready, setReady] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
@@ -569,11 +560,6 @@ export default function MapPage() {
   const [playIndex, setPlayIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [cumulative, setCumulative] = useState(true);
-  // Read by the paint effect so changing speed does not rebuild the map.
-  const speedRef = useRef(speed);
-  useEffect(() => {
-    speedRef.current = speed;
-  }, [speed]);
   // Visited-area boundaries (Natural Earth) load lazily; the toggle controls
   // whether the fills are drawn at all, the scale pins country vs province.
   const [showVisited, setShowVisited] = useState(true);
@@ -599,23 +585,14 @@ export default function MapPage() {
   const playbackYear = ascendingYears[currentIndex];
   const activeYear = playback && playbackYear !== undefined
     ? playbackYear : year !== "all" && !years.includes(year) ? "all" : year;
-  // A paused-at-the-end or shrunk dataset must reveal the play icon again
-  // without writing state from an effect.
-  const isPlaying = playing && playback && ascendingYears.length > 1 && currentIndex < lastIndex;
+  // Playback runs until it stops itself at the last year; keeping the flag
+  // derived avoids writing state from an effect.
+  const isPlaying = playing && playback;
   const matchesYear = useCallback((value: number | null) =>
     activeYear === "all" || (value !== null &&
       (playback && cumulative ? value <= activeYear : value === activeYear)),
     [activeYear, playback, cumulative],
   );
-  useEffect(() => {
-    if (!isPlaying) return;
-    const timer = window.setTimeout(() => {
-      const next = currentIndex + 1;
-      setPlayIndex(next);
-      if (next >= lastIndex) setPlaying(false);
-    }, PLAYBACK_STEP_MS / speed);
-    return () => window.clearTimeout(timer);
-  }, [isPlaying, currentIndex, lastIndex, speed]);
 
   // Flight arcs and ground (train / other transport) lines are drawn as
   // separate sources so the map can tell them apart visually (spec #27).
@@ -1005,12 +982,7 @@ export default function MapPage() {
     let fadeFrame = 0;
     const draw = () => {
       window.cancelAnimationFrame(fadeFrame);
-      // Keep the route fade and camera move inside one playback step.
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const playbackTransitionMs = Math.min(
-        PLAYBACK_FADE_MS,
-        (PLAYBACK_STEP_MS / speedRef.current) * 0.75,
-      );
       // Style swaps drop uploaded images; re-add the cached thumbnail icons
       // so the photos-thumb layer has something to draw.
       for (const [id, icon] of thumbCacheRef.current) {
@@ -1769,23 +1741,6 @@ export default function MapPage() {
 
       applyMapColors(map, colors);
       applyRouteFocus(map, focusedRouteRef.current);
-      const nextFadeYear = playback && typeof activeYear === "number" ? activeYear : null;
-      if (nextFadeYear !== null && playbackDrawYearRef.current !== nextFadeYear &&
-          !reduceMotion) {
-        const start = performance.now();
-        // Leave a small gap before the next year step, even at 4× speed.
-        const frame = (now: number) => {
-          const progress = Math.min(1, (now - start) / playbackTransitionMs);
-          if (progress < 1) {
-            applyRouteFade(map, hoverRef.current?.id ?? focusedRouteRef.current, { year: nextFadeYear, progress });
-            fadeFrame = window.requestAnimationFrame(frame);
-          } else {
-            applyRouteFocus(map, hoverRef.current?.id ?? focusedRouteRef.current);
-          }
-        };
-        fadeFrame = window.requestAnimationFrame(frame);
-      }
-      playbackDrawYearRef.current = nextFadeYear;
       // Re-apply the pinned detail level: a style swap re-adds the visited
       // layers with the automatic zoom ramps.
       applyVisitedScale(map, visitedScaleRef.current);
@@ -1828,12 +1783,80 @@ export default function MapPage() {
           {
             padding: playback ? { top: 70, bottom: 48, left: 48, right: 48 } : 64,
             maxZoom: routes.length > 0 ? 6 : 10,
-            duration: playback ? (reduceMotion ? 0 : playbackTransitionMs) : 600,
+            duration: playback && reduceMotion ? 0 : 600,
           },
         );
       }
 
       pumpPhotoThumbs();
+
+      if (playback && playbackYear !== undefined) {
+        const current = [...flightFeatures, ...groundFeatures]
+          .filter(f => f.properties.year === playbackYear)
+          .sort((a, b) => a.properties.time - b.properties.time || a.properties.id.localeCompare(b.properties.id));
+        const order = new Map(current.map((f, index) => [f.properties.id, index]));
+        const progress = playbackProgressRef.current;
+        if (progress.year !== playbackYear) {
+          progress.year = playbackYear;
+          progress.elapsed = 0;
+        }
+        // Route starts overlap; cap the whole year so a route-heavy year does
+        // not stretch one playback step into half a minute.
+        const drawSpan = reduceMotion || current.length === 0 ? 0 : Math.min(
+          YEAR_DRAW_MAX_MS,
+          ROUTE_DRAW_MS + (current.length - 1) * ROUTE_STAGGER_MS,
+        );
+        const stagger = current.length > 1 ? (drawSpan - ROUTE_DRAW_MS) / (current.length - 1) : 0;
+        const duration = drawSpan + YEAR_HOLD_MS;
+        progress.duration = duration;
+        const fractionOf = (index: number) => reduceMotion
+          ? 1
+          : Math.max(0, Math.min(1, (progress.elapsed - index * stagger) / ROUTE_DRAW_MS));
+        const renderProgress = () => {
+          const partial = (features: typeof flightFeatures) => features.flatMap(f => {
+            const index = order.get(f.properties.id);
+            if (index === undefined) return [f];
+            const fraction = fractionOf(index);
+            if (fraction <= 0) return [];
+            if (fraction >= 1) return [f];
+            const coords = f.geometry.coordinates;
+            const end = fraction * (coords.length - 1);
+            const whole = Math.floor(end);
+            const a = coords[whole]!;
+            const b = coords[Math.min(whole + 1, coords.length - 1)]!;
+            const mix = end - whole;
+            const line: LonLat[] = [...coords.slice(0, whole + 1),
+              [a[0] + (b[0] - a[0]) * mix, a[1] + (b[1] - a[1]) * mix]];
+            return [{ ...f, geometry: { ...f.geometry, coordinates: line } }];
+          });
+          (map.getSource("flights") as GeoJSONSource).setData({ ...flightData, features: partial(flightFeatures) });
+          (map.getSource("ground") as GeoJSONSource).setData({ ...groundData, features: partial(groundFeatures) });
+        };
+        renderProgress();
+        if (isPlaying) {
+          let previous = performance.now();
+          let lastDraw = -Infinity;
+          // Once the year is fully drawn, hold the finished frame without
+          // re-uploading the source on every frame.
+          let drawnComplete = false;
+          const frame = (now: number) => {
+            progress.elapsed = Math.min(duration, progress.elapsed + (now - previous) * speed);
+            previous = now;
+            const complete = progress.elapsed >= drawSpan;
+            if (!drawnComplete && (complete || now - lastDraw >= 33)) {
+              renderProgress();
+              lastDraw = now;
+              drawnComplete = complete;
+            }
+            if (progress.elapsed < duration) fadeFrame = window.requestAnimationFrame(frame);
+            else if (currentIndex < lastIndex) setPlayIndex(currentIndex + 1);
+            else setPlaying(false);
+          };
+          fadeFrame = window.requestAnimationFrame(frame);
+        }
+      } else {
+        playbackProgressRef.current = { year: null, elapsed: 0, duration: 0 };
+      }
     };
 
     draw();
@@ -1842,7 +1865,7 @@ export default function MapPage() {
       map.off("style.load", draw);
       window.cancelAnimationFrame(fadeFrame);
     };
-  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, playback, cumulative, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvincesOther, visitedProvincesCn, visitedCities]);
+  }, [routes, flightRoutes, groundRoutes, hotels, places, photos, ready, layer, activeYear, playback, cumulative, playbackYear, isPlaying, speed, currentIndex, lastIndex, locale, pumpPhotoThumbs, showVisited, visitedCountries, visitedProvincesOther, visitedProvincesCn, visitedCities]);
 
   const selectedRoute = routes.find((route) => route.id === selectedRouteId);
   const selectedHotel = hotels.find((hotel) => hotel.id === selectedHotelId);
@@ -2172,7 +2195,10 @@ export default function MapPage() {
                   </div>
                   <input type="range" min={0} max={ascendingYears.length - 1} step={1} value={currentIndex}
                     aria-label={t("map.yearFilter")} aria-valuetext={String(playbackYear)}
-                    onChange={e => { setPlaying(false); setPlayIndex(Number(e.target.value)); }}
+                    onChange={e => {
+                      playbackProgressRef.current = { year: ascendingYears[Number(e.target.value)] ?? null, elapsed: Infinity, duration: 0 };
+                      setPlaying(false); setPlayIndex(Number(e.target.value));
+                    }}
                     className="mt-2 w-full accent-primary" />
                   <div className="mb-2 flex justify-between text-[10px] text-muted-foreground tabular-nums" aria-hidden>
                     <span>{ascendingYears[0]}</span><span>{ascendingYears[ascendingYears.length - 1]}</span>
@@ -2182,7 +2208,15 @@ export default function MapPage() {
                       <button type="button" aria-label={isPlaying ? t("map.pause") : t("map.play")}
                         onClick={() => {
                           if (isPlaying) setPlaying(false);
-                          else { if (currentIndex >= lastIndex) setPlayIndex(0); setPlaying(true); }
+                          else {
+                            if (playbackProgressRef.current.elapsed === Infinity) {
+                              playbackProgressRef.current.elapsed = 0;
+                            } else if (currentIndex >= lastIndex && playbackProgressRef.current.elapsed >= playbackProgressRef.current.duration) {
+                              playbackProgressRef.current = { year: null, elapsed: 0, duration: 0 };
+                              setPlayIndex(0);
+                            }
+                            setPlaying(true);
+                          }
                         }} className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
                         {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                       </button>
